@@ -1,0 +1,1932 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Dirtopia v3</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.4.0/pixi.min.js"></script>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<style>
+  html,body{margin:0;padding:0;background:#0a0a14;overflow:hidden;font-family:'Trebuchet MS',Arial,sans-serif;user-select:none;}
+  #root{width:100vw;height:100vh;position:relative;}
+  .overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;z-index:30;}
+  @keyframes glowPulse{0%,100%{box-shadow:0 0 0 2px #0a1226,0 10px 40px rgba(0,0,0,.7),0 0 22px rgba(255,140,60,.35) inset,0 0 18px rgba(255,140,60,.35)}50%{box-shadow:0 0 0 2px #0a1226,0 10px 40px rgba(0,0,0,.7),0 0 34px rgba(255,140,60,.6) inset,0 0 30px rgba(255,140,60,.55)}}
+  .panel{position:relative;background:linear-gradient(180deg,#1c2144,#0a0e22);border:3px solid #ffb347;border-radius:16px;padding:22px 28px;min-width:300px;animation:glowPulse 3s ease-in-out infinite;}
+  .panel::before,.panel::after{content:'🔥';position:absolute;font-size:16px;opacity:.85;filter:drop-shadow(0 0 4px #ff8c3c);}
+  .panel::before{top:-11px;left:14px;}
+  .panel::after{top:-11px;right:14px;}
+  h1{font-size:34px;margin:0 0 4px;text-shadow:2px 2px 0 #000,0 0 18px rgba(255,140,60,.6);color:#ffe680;background:linear-gradient(180deg,#fff2b8,#ff8c3c);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:1px;}
+  h2{font-size:19px;margin:0 0 10px;color:#ffcf7a;text-shadow:0 0 8px rgba(255,160,60,.5);}
+  .sub{opacity:.8;margin-bottom:12px;font-size:12px;}
+  input{width:100%;box-sizing:border-box;padding:9px 10px;margin:5px 0;border-radius:6px;border:2px solid #2a3a5c;background:#101830;color:#eaf3ff;font-size:14px;}
+  input::placeholder{color:#7f93b8;}
+  button{cursor:pointer;border:none;border-radius:8px;padding:9px 16px;font-weight:bold;font-size:13px;background:linear-gradient(180deg,#ffd257,#e8a70f);color:#3a2600;box-shadow:0 3px 0 #a3730a;margin:3px 3px 0 0;transition:filter .12s;}
+  button:hover{filter:brightness(1.08);}
+  button:active{transform:translateY(2px);box-shadow:none;}
+  button.secondary{background:linear-gradient(180deg,#7fd6ff,#3aa0d6);color:#04263a;box-shadow:0 3px 0 #1c6488;}
+  button.danger{background:linear-gradient(180deg,#ff7f7f,#d63a3a);color:#3a0404;box-shadow:0 3px 0 #881c1c;}
+  button.green{background:linear-gradient(180deg,#8fffb0,#2fbf62);color:#04361a;box-shadow:0 3px 0 #1a7a3d;}
+  button.fire{background:linear-gradient(180deg,#ffb84d,#ff5c1a);color:#3a1000;box-shadow:0 3px 0 #a3350a;}
+  .worldItem{display:flex;justify-content:space-between;align-items:center;background:linear-gradient(180deg,#141b36,#0a0f22);border:1px solid #2a3a5c;border-radius:6px;padding:6px 10px;margin:4px 0;font-size:12px;}
+  .hidden{display:none!important;}
+  #hud{position:absolute;top:8px;left:8px;z-index:15;display:flex;gap:6px;align-items:center;}
+  .hudBox{background:linear-gradient(180deg,#1c2144,#0a0e22);border:2px solid #ffb347;border-radius:10px;padding:5px 12px;color:#fff;font-size:14px;font-weight:bold;box-shadow:0 3px 10px rgba(0,0,0,.5),0 0 10px rgba(255,140,60,.25);display:flex;align-items:center;gap:5px;}
+  #shopBtnWrap{position:absolute;top:46px;left:8px;z-index:15;}
+  #btnShopQuick{background:linear-gradient(180deg,#3ad66e,#1a8a3f);border:2px solid #8dffb0;border-radius:10px;padding:6px 12px;font-size:12px;color:#fff;font-weight:bold;box-shadow:0 3px 10px rgba(0,0,0,.5);cursor:pointer;}
+  #topbar{position:absolute;top:8px;right:8px;display:flex;gap:6px;z-index:25;}
+  #topbar button{padding:6px 10px;font-size:12px;margin:0;}
+  #pauseMenu .panel,#lockModal .panel{width:290px;text-align:center;}
+  #storeModal .panel{width:480px;text-align:center;}
+  #pauseMenu button{width:100%;margin:5px 0;}
+
+  /* CHAT - yukarıdan aşağı açılır */
+  #chatWrap{position:absolute;top:0;left:50%;transform:translate(-50%,-100%);transition:transform .25s ease;width:420px;z-index:20;}
+  #chatWrap.open{transform:translate(-50%,0);}
+  #chatPanel{background:rgba(10,14,34,.94);border:1px solid #3a4a7c;border-top:none;border-radius:0 0 10px 10px;color:#fff;font-size:12px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.5);}
+  #chatTabs{display:flex;}
+  #chatTabs div{flex:1;text-align:center;padding:6px;cursor:pointer;background:rgba(255,255,255,.06);}
+  #chatTabs div.active{background:rgba(255,180,80,.22);font-weight:bold;color:#ffcf7a}
+  #chatClose{position:absolute;top:2px;right:6px;background:none;box-shadow:none;color:#fff;font-size:14px;padding:2px 6px;}
+  #chatLog{height:130px;overflow-y:auto;padding:6px 10px;}
+  #chatLog div{margin:2px 0;word-wrap:break-word;}
+  .ownerName{color:#5cff5c;font-weight:bold}
+  #chatInput{width:100%;border-radius:0;margin:0;font-size:12px;padding:8px 10px;box-sizing:border-box;border:none;border-top:1px solid #2a3a5c;}
+
+  /* HOTBAR */
+  #invBar{position:absolute;left:50%;transform:translateX(-50%);bottom:8px;display:flex;gap:4px;background:rgba(10,14,30,.75);border:1px solid #3a4a7c;padding:6px;border-radius:10px;z-index:15;}
+  .slot{width:46px;height:46px;background:#101830;border:2px solid #2a3a5c;border-radius:6px;position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .slot.selected{border-color:#ffb347;box-shadow:0 0 10px #ff8c3c;}
+  .slot.worn{border-color:#5cff5c;box-shadow:0 0 8px #5cff5c;}
+  .slot canvas{image-rendering:pixelated;pointer-events:none;}
+  .qty{position:absolute;bottom:0;right:2px;font-size:10px;color:#fff;text-shadow:1px 1px 1px #000;pointer-events:none;}
+
+  /* FULL INVENTORY — sol: eşya ızgarası, sağ: RECYCLE/DROP/EQUIP/INFO dikey buton sütunu (gerçek Growtopia paneline yakın) */
+  #fullInv{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);width:480px;background:linear-gradient(180deg,#161c3a,#0a0e22);border:3px solid #3aa0d6;border-radius:12px;padding:10px;color:#fff;z-index:22;box-shadow:0 10px 30px rgba(0,0,0,.6);}
+  #invTabs{display:flex;gap:4px;margin-bottom:6px;}
+  #invTabs div{flex:1;text-align:center;padding:4px;font-size:11px;border-radius:5px;background:rgba(255,255,255,.08);cursor:pointer;}
+  #invTabs div.active{background:rgba(255,180,80,.3);color:#ffcf7a;font-weight:bold}
+  #invBody{display:flex;gap:8px;}
+  #invGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;max-height:220px;overflow-y:auto;padding:4px;flex:1;}
+  #invHeader{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:13px;}
+  #invActions{display:flex;flex-direction:column;gap:6px;width:100px;}
+  #invActions button{font-size:11px;padding:8px 6px;margin:0;}
+  #itemDesc{font-size:11px;background:rgba(255,255,255,.06);border:1px solid #2a3a5c;border-radius:6px;padding:6px 8px;margin-top:6px;min-height:32px}
+
+  #lockInfo{position:absolute;top:86px;left:8px;color:#ffcf7a;font-size:11px;background:rgba(0,0,0,.4);padding:4px 8px;border-radius:6px;z-index:15;}
+  #accessList{max-height:150px;overflow-y:auto;margin:8px 0;text-align:left;}
+  .accessRow{display:flex;justify-content:space-between;align-items:center;background:#101830;border:1px solid #2a3a5c;padding:5px 8px;border-radius:5px;margin:3px 0;font-size:12px}
+
+  /* STORE — sekmeli, kart tabanlı (Galaxy Mağazası tarzı) */
+  #storeTabs{display:flex;gap:4px;margin-bottom:8px;}
+  #storeTabs div{flex:1;text-align:center;padding:6px;font-size:11px;border-radius:6px;background:rgba(255,255,255,.08);cursor:pointer;}
+  #storeTabs div.active{background:rgba(255,180,80,.3);color:#ffcf7a;font-weight:bold}
+  #storeList{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-height:280px;overflow-y:auto;padding:4px;}
+  .storeCard{background:linear-gradient(180deg,#1c2144,#0a0e22);border:2px solid #3a4a7c;border-radius:10px;padding:8px;text-align:center;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:4px;}
+  .recipeCard{background:linear-gradient(180deg,#1c2144,#0a0e22);border:2px solid #3a4a7c;border-radius:10px;padding:10px;text-align:left;font-size:12px;}
+  .recipeCard.canMake{border-color:#6ee87e;}
+  .recipeIngredient{display:inline-flex;align-items:center;gap:3px;background:rgba(255,255,255,.06);border-radius:5px;padding:2px 6px;margin:2px 3px 0 0;font-size:11px;}
+  .recipeIngredient.missing{color:#ff8a8a;}
+  .storeCard canvas{image-rendering:pixelated;}
+  .storeCard button{width:100%;font-size:10px;padding:5px 4px;}
+  .storeCard .price{color:#ffe680;font-weight:bold;font-size:12px;}
+
+  #floatText{position:absolute;pointer-events:none;z-index:14;inset:0;overflow:hidden;}
+  .floatgem{position:absolute;color:#ff4d6d;font-weight:bold;font-size:13px;text-shadow:1px 1px 0 #000;animation:floatUp 1s ease-out forwards;}
+  @keyframes floatUp{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-40px)}}
+  #crackOverlay{position:absolute;pointer-events:none;z-index:5;}
+  #growTooltip{position:absolute;pointer-events:none;background:rgba(10,14,34,.92);border:1px solid #ffb347;border-radius:6px;padding:4px 8px;color:#fff;font-size:11px;z-index:18;transform:translate(-50%,-130%);white-space:nowrap;}
+</style>
+</head>
+<body>
+<div id="root">
+  <canvas id="game"></canvas>
+  <div id="floatText"></div>
+  <div id="growTooltip" class="hidden"></div>
+
+  <div class="overlay" id="mainMenu">
+    <div class="panel">
+      <h1>DIRTOPIA</h1>
+      <div class="sub">Growtopia mekaniğine göre yeniden yazıldı</div>
+      <button id="btnPlay">Oyuna Gir</button>
+      <button class="secondary" id="btnHow">Nasıl Oynanır</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="loginScreen">
+    <div class="panel">
+      <h2>Hesap</h2>
+      <div class="sub">Kalıcı hesap - kapatıp açsan da kaybolmaz</div>
+      <input id="loginName" placeholder="GrowID">
+      <input id="loginPass" type="password" placeholder="Şifre">
+      <div style="margin-top:6px"><button id="btnLogin">Giriş Yap / Kayıt Ol</button><button class="secondary" id="btnBackMenu">Geri</button></div>
+      <div id="loginMsg" style="color:#ffb3b3;font-size:12px;margin-top:6px;"></div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="worldScreen">
+    <div class="panel" style="width:340px">
+      <h2>Dünya Seç</h2>
+      <input id="worldName" placeholder="WORLD ADI (örn: DIRT1)">
+      <button id="btnEnterWorld">Gir / Oluştur</button>
+      <div class="sub" style="margin-top:10px">Aktif dünyalar:</div>
+      <div id="worldList" style="max-height:150px;overflow-y:auto"></div>
+      <div style="margin-top:8px;font-size:12px">💎 Gemlerin: <b id="gemPreview">0</b></div>
+      <button class="secondary" id="btnLogout" style="margin-top:8px">Çıkış Yap</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="pauseMenu">
+    <div class="panel">
+      <h2>Menü</h2>
+      <div class="sub" id="pauseWorldName">Dünya: -</div>
+      <button id="btnResume">Devam Et</button>
+      <button id="btnRespawn">🔄 Respawn</button>
+      <button id="btnOpenLock">🔒 Erişim Listesi</button>
+      <button class="danger" id="btnExitWorld">Dünyadan Çık</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="lockModal">
+    <div class="panel" style="width:320px">
+      <h2>🔒 Erişim Listesi</h2>
+      <div class="sub" id="lockStatusText">-</div>
+      <div id="accessList"></div>
+      <input id="accessAdd" placeholder="Eklenecek kullanıcı adı">
+      <button class="green" id="btnAccessAdd" style="width:100%">Ekle</button>
+      <button class="secondary" id="btnCloseLock" style="width:100%;margin-top:8px">Kapat</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="storeModal">
+    <div class="panel">
+      <h2>🛒 Galaxy Mağazası</h2>
+      <div class="sub">Gemin: <b id="storeGems">0</b> 💎</div>
+      <div id="storeTabs"><div class="active" data-st="all">Tümü</div><div data-st="block">Bloklar</div><div data-st="seed">Tohumlar</div><div data-st="element">Elementler</div><div data-st="special">Özel</div></div>
+      <div id="storeList"></div>
+      <button class="secondary" id="btnCloseStore" style="width:100%;margin-top:10px">Kapat</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="dropQtyModal">
+    <div class="panel" style="width:280px;text-align:center">
+      <h2 id="dropQtyTitle">Kaç tane bırakmak istiyorsun?</h2>
+      <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin:14px 0">
+        <button class="secondary" id="dropQtyMin" style="padding:8px 12px">1</button>
+        <input id="dropQtyInput" type="number" min="1" value="1" style="width:90px;text-align:center;font-size:18px">
+        <button class="secondary" id="dropQtyMax" style="padding:8px 12px">Max</button>
+      </div>
+      <input id="dropQtySlider" type="range" min="1" value="1" style="width:100%">
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button class="secondary" id="dropQtyCancel" style="flex:1">İptal</button>
+        <button class="green" id="dropQtyConfirm" style="flex:1">Bırak</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="latheModal">
+    <div class="panel" style="width:420px">
+      <h2>⚙️ Torna Makinesi</h2>
+      <div class="sub">Gelişmiş eşyalar için gerekli malzemeleri topla, üret butonuna bas.</div>
+      <div id="latheRecipes" style="display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto"></div>
+      <button class="secondary" id="btnLatheClose" style="width:100%;margin-top:10px">Kapat</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="craftModal">
+    <div class="panel" style="width:400px">
+      <h2>🔀 Birleştir (Craft)</h2>
+      <div class="sub">2 veya 3 eşya seç, tarife uyuyorsa birleşsin. Elementler, cevherler ve alaşımlar kullanılabilir.</div>
+      <div id="craftGrid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;max-height:220px;overflow-y:auto;padding:4px;"></div>
+      <div id="craftSelected" style="margin:10px 0;font-size:12px;min-height:20px;color:#ffcf7a"></div>
+      <div style="display:flex;gap:8px">
+        <button class="secondary" id="btnCraftClose" style="flex:1">Kapat</button>
+        <button class="fire" id="btnCraftConfirm" style="flex:1">Birleştir</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="playerCardModal">
+    <div class="panel" style="width:260px;text-align:center">
+      <h2 id="pcName">Oyuncu</h2>
+      <div class="sub" id="pcStatus">Bu dünyada</div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+        <button class="fire" id="pcTrade">🔁 Trade İsteği Gönder</button>
+        <button class="green" id="pcAddFriend">➕ Arkadaş Ekle</button>
+        <button class="secondary" id="pcClose">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="tradeModal">
+    <div class="panel" style="width:520px">
+      <h2>🔁 Trade — <span id="tradeOtherName">-</span></h2>
+      <div style="display:flex;gap:14px">
+        <div style="flex:1">
+          <div class="sub">Senin teklifin</div>
+          <div id="tradeMySlots" style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;min-height:80px;background:rgba(255,255,255,.05);border-radius:8px;padding:6px"></div>
+        </div>
+        <div style="flex:1">
+          <div class="sub"><span id="tradeOtherName2">Karşı taraf</span>'ın teklifi</div>
+          <div id="tradeTheirSlots" style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;min-height:80px;background:rgba(255,255,255,.05);border-radius:8px;padding:6px"></div>
+        </div>
+      </div>
+      <div class="sub" style="margin-top:10px">Eklemek için envanterinden bir eşya seç, sonra aşağıdaki listeden tıkla:</div>
+      <div id="tradeInvPicker" style="display:grid;grid-template-columns:repeat(9,1fr);gap:4px;max-height:110px;overflow-y:auto;padding:4px;background:rgba(255,255,255,.04);border-radius:8px"></div>
+      <div id="tradeStatusText" style="margin:10px 0;font-size:12px;color:#ffcf7a"></div>
+      <div style="display:flex;gap:8px">
+        <button class="danger" id="btnTradeCancel" style="flex:1">İptal</button>
+        <button class="green" id="btnTradeReady" style="flex:1">Onayla ✓</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="tradeReviewModal">
+    <div class="panel" style="width:420px;text-align:center">
+      <h2>Son Onay</h2>
+      <div class="sub">İki taraf da "Do The Trade" derse takas gerçekleşir.</div>
+      <div style="display:flex;gap:14px;text-align:left">
+        <div style="flex:1"><div class="sub">Sen vereceksin:</div><div id="reviewMine" style="font-size:12px"></div></div>
+        <div style="flex:1"><div class="sub">Sen alacaksın:</div><div id="reviewTheirs" style="font-size:12px"></div></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button class="danger" id="btnReviewCancel" style="flex:1">İptal</button>
+        <button class="fire" id="btnReviewConfirm" style="flex:1">Do The Trade!</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="hud" class="hidden">
+    <div class="hudBox">💎 <span id="gemCount">0</span></div>
+    <div class="hudBox" id="hpBox">❤️❤️❤️❤️❤️</div>
+  </div>
+  <div id="shopBtnWrap" class="hidden"><button id="btnShopQuick">🛒 Market</button></div>
+  <div id="lockInfo" class="hidden"></div>
+  <div id="topbar" class="hidden">
+    <button id="btnChatToggle">💬 Chat</button>
+    <button id="btnPauseOpen">☰ Menü</button>
+  </div>
+
+  <div id="chatWrap">
+    <div id="chatPanel" style="position:relative">
+      <button id="chatClose">✕</button>
+      <div id="chatTabs"><div class="active" data-c="world">World</div><div data-c="global">Global</div></div>
+      <div id="chatLog"></div>
+      <input id="chatInput" maxlength="140" placeholder="mesaj yaz (max 140), Enter'a bas...">    </div>
+  </div>
+
+  <div id="invBar" class="hidden"></div>
+  <div id="fullInv" class="hidden">
+    <div id="invHeader"><span>🎒 Envanter</span><button id="btnCloseInv" style="padding:3px 8px;font-size:11px">X</button></div>
+    <div id="invTabs"><div class="active" data-t="all">Tümü</div><div data-t="worn">Giyilenler</div></div>
+    <div id="invBody">
+      <div id="invGrid"></div>
+      <div id="invActions">
+        <button class="green" id="btnEquip">👕 Giy/Çıkar</button>
+        <button class="fire" id="btnCraft">🔀 Birleştir</button>
+        <button class="secondary" id="btnDrop">⬇️ Bırak</button>
+        <button class="danger" id="btnTrash">🗑️ Yok Et</button>
+      </div>
+    </div>
+    <div id="itemDesc">Bir eşyaya tıkla, bilgisini gör.</div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   DIRTOPIA v3 — Growtopia mekaniğine sadık tek dosyalık prototip
+========================================================= */
+const API_BASE = window.location.origin;
+
+/* ---------- Ses sistemi (sıfır dosya, tamamen kod ile sentezlenir) ---------- */
+const SoundEngine = (()=>{
+  let ctx=null, master=null, musicGain=null, sfxGain=null, musicNodes=[], musicTimer=null, musicOn=false;
+  function ensureCtx(){
+    if(ctx) return ctx;
+    ctx = new (window.AudioContext||window.webkitAudioContext)();
+    master = ctx.createGain(); master.gain.value=1; master.connect(ctx.destination);
+    musicGain = ctx.createGain(); musicGain.gain.value=0.22; musicGain.connect(master);
+    sfxGain = ctx.createGain(); sfxGain.gain.value=0.5; sfxGain.connect(master);
+    return ctx;
+  }
+  function tone(freq, dur, opts={}){
+    ensureCtx();
+    const o=ctx.createOscillator(), g=ctx.createGain();
+    o.type=opts.type||'square'; o.frequency.setValueAtTime(freq, ctx.currentTime);
+    if(opts.slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(1,opts.slideTo), ctx.currentTime+dur);
+    g.gain.setValueAtTime(0.0001, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(opts.vol||0.35, ctx.currentTime+0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime+dur);
+    o.connect(g); g.connect(sfxGain);
+    o.start(); o.stop(ctx.currentTime+dur+0.02);
+  }
+  function noiseBurst(dur, opts={}){
+    ensureCtx();
+    const bufSize=ctx.sampleRate*dur;
+    const buf=ctx.createBuffer(1,bufSize,ctx.sampleRate);
+    const data=buf.getChannelData(0);
+    for(let i=0;i<bufSize;i++) data[i]=(Math.random()*2-1)*(1-i/bufSize);
+    const src=ctx.createBufferSource(); src.buffer=buf;
+    const filt=ctx.createBiquadFilter(); filt.type=opts.filterType||'lowpass'; filt.frequency.value=opts.freq||1800;
+    const g=ctx.createGain(); g.gain.value=opts.vol||0.3;
+    src.connect(filt); filt.connect(g); g.connect(sfxGain);
+    src.start();
+  }
+  const SFX = {
+    jump: ()=> tone(320,0.16,{type:'square',slideTo:520,vol:0.25}),
+    hit: ()=> noiseBurst(0.06,{freq:1200,vol:0.22}),
+    break: ()=> { noiseBurst(0.12,{freq:900,vol:0.3}); tone(140,0.1,{type:'square',slideTo:60,vol:0.2}); },
+    place: ()=> tone(220,0.09,{type:'square',slideTo:260,vol:0.22}),
+    button: ()=> tone(500,0.06,{type:'square',vol:0.18}),
+    plant: ()=> tone(380,0.14,{type:'triangle',slideTo:620,vol:0.22}),
+    harvest: ()=> { tone(500,0.1,{type:'triangle',slideTo:800,vol:0.25}); setTimeout(()=>tone(700,0.12,{type:'triangle',slideTo:1000,vol:0.2}),80); },
+    gem: ()=> { tone(900,0.08,{type:'sine',vol:0.22}); setTimeout(()=>tone(1300,0.12,{type:'sine',vol:0.2}),60); },
+    pickup: ()=> tone(500,0.08,{type:'sine',slideTo:700,vol:0.2}),
+    equip: ()=> { tone(400,0.08,{type:'triangle',vol:0.2}); setTimeout(()=>tone(600,0.1,{type:'triangle',vol:0.2}),70); },
+    lock: ()=> { tone(200,0.1,{type:'square',vol:0.25}); setTimeout(()=>tone(150,0.16,{type:'square',slideTo:90,vol:0.22}),90); },
+    merge: ()=> { tone(600,0.08,{type:'sine',vol:0.2}); setTimeout(()=>tone(900,0.08,{type:'sine',vol:0.2}),70); setTimeout(()=>tone(1300,0.14,{type:'sine',vol:0.22}),140); },
+    error: ()=> tone(150,0.15,{type:'sawtooth',slideTo:90,vol:0.2}),
+    trade: ()=> { tone(700,0.1,{type:'sine',vol:0.25}); setTimeout(()=>tone(900,0.1,{type:'sine',vol:0.25}),100); setTimeout(()=>tone(1100,0.14,{type:'sine',vol:0.28}),200); },
+  };
+  function play(name){ try{ ensureCtx(); if(ctx.state==='suspended') ctx.resume(); if(SFX[name]) SFX[name](); }catch(e){} }
+
+  // basit, sürekli döngülü menü müziği (arpej + bas) — dosya yok, oscillator dizisi
+  const MELODY = [0,3,7,10,7,3,12,10, 0,3,7,10,7,3,7,3]; // pentatonik-ish aralık, yarı-ton cinsinden
+  const BASE_FREQ = 174.6; // F3
+  let step=0;
+  function musicStep(){
+    if(!musicOn) return;
+    ensureCtx();
+    const semis = MELODY[step % MELODY.length];
+    const freq = BASE_FREQ*Math.pow(2, semis/12);
+    tone(freq, 0.22, {type:'triangle', vol:0.14});
+    if(step%4===0) tone(BASE_FREQ/2, 0.3, {type:'sine', vol:0.16});
+    step++;
+    musicTimer=setTimeout(musicStep, 220);
+  }
+  function startMusic(){ if(musicOn) return; musicOn=true; ensureCtx(); if(ctx.state==='suspended') ctx.resume(); step=0; musicStep(); }
+  function stopMusic(){ musicOn=false; if(musicTimer) clearTimeout(musicTimer); musicTimer=null; }
+  function setVolumes(musicVol, sfxVol){ ensureCtx(); musicGain.gain.value=musicVol; sfxGain.gain.value=sfxVol; }
+  return { play, startMusic, stopMusic, setVolumes, ensureCtx };
+})();
+function playSfx(name){ SoundEngine.play(name); }
+// tarayıcılar ilk kullanıcı etkileşimine kadar sesi kilitler; ilk tıklamada aç
+document.addEventListener('click', ()=>{ SoundEngine.ensureCtx(); if(!gameRunning) SoundEngine.startMusic(); }, {once:true});
+let authToken = null;
+let socket = null;
+
+async function apiPost(path, body, useAuth){
+  const headers = {'Content-Type':'application/json'};
+  if(useAuth && authToken) headers['Authorization'] = 'Bearer '+authToken;
+  const res = await fetch(API_BASE+path, {method:'POST', headers, body: JSON.stringify(body||{})});
+  const data = await res.json().catch(()=>({}));
+  if(!res.ok) throw new Error(data.error || 'Sunucu hatası');
+  return data;
+}
+async function apiGet(path){
+  const res = await fetch(API_BASE+path, {headers: authToken?{Authorization:'Bearer '+authToken}:{}});
+  const data = await res.json().catch(()=>({}));
+  if(!res.ok) throw new Error(data.error || 'Sunucu hatası');
+  return data;
+}
+// socket olayını Promise'e çevirip await edilebilir yapan yardımcı (ack tabanlı)
+function emitAsync(event, payload){
+  return new Promise((resolve, reject)=>{
+    if(!socket || !socket.connected){ reject(new Error('Sunucuya bağlı değilsin.')); return; }
+    socket.emit(event, payload, (resp)=>{
+      if(resp && resp.error) reject(new Error(resp.error));
+      else resolve(resp);
+    });
+  });
+}
+function rand(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+const $=id=>document.getElementById(id);
+function show(id){ $(id).classList.remove('hidden'); }
+function hide(id){ $(id).classList.add('hidden'); }
+
+/* ---------- Item / Blok tanımları ---------- */
+const ITEMS = {
+  dirt:      {name:'Toprak', type:'block', hp:3, palette:[0x8a6033,0x6b4a2f,0x4d3520], desc:'Sıradan toprak. 3 vuruşta kırılır. Gem ve bazen tohum düşürür.', gemDrop:[1,3], seedDropChance:0.18, seedDrop:'seed_pepper'},
+  grassdirt: {name:'Çimen Toprağı', type:'block', hp:3, palette:[0x8a6033,0x6b4a2f,0x4d3520], grassTop:true, desc:'Üzeri çimenli toprak. Gem ve bazen tohum verir.', gemDrop:[1,3], seedDropChance:0.22, seedDrop:'seed_pepper'},
+  cave:      {name:'Kaya', type:'block', hp:5, palette:[0x7b8290,0x5a5f68,0x3d4148], cracked:true, desc:'Sağlam kaya, 5 vuruş ister. Daha fazla gem verir.', gemDrop:[2,5], seedDropChance:0.1, seedDrop:'seed_rare'},
+  crystal:   {name:'Kristal Cevher', type:'block', hp:6, palette:[0x8fd6ff,0x4fb3e8,0x2a6ba8], sparkle:true, desc:'Nadir parıldayan kristal damarı. Kırınca bol gem ve nadir tohum verir.', gemDrop:[4,9], seedDropChance:0.35, seedDrop:'seed_rare'},
+  bedrock:   {name:'Sağlam Blok', type:'block', hp:9999, palette:[0x33373f,0x24272d,0x15171b], hazard:true, unbreak:true, desc:'Kırılamaz, dünyanın sınırı.'},
+  worldlock: {name:'World Lock', type:'lock', hp:2, palette:[0xffe066,0xffcc33,0xb8860b], special:'lock', desc:'Envanterinden dünyaya yerleştirince tüm dünyayı kilitler. Sahibin adı yeşil görünür.'},
+  fist:      {name:'Yumruk', type:'tool', color:0xd9b48f, desc:'Blok kırmak için elini kullan. Tıklayıp basılı tut, her vuruşta blok biraz daha kırılır.'},
+  wrench:    {name:'Wrench', type:'tool', color:0xc7c7d1, desc:'World Lock ayarlarını açmak veya başka oyunculara tıklayıp trade/arkadaş eklemek için kullan.'},
+  wings_basic:{name:'Temel Kanat', type:'wings', color:0x9be7ff, wearable:true, desc:'Giyersen havada ikinci kez zıplayabilirsin (çift zıplama). Giyiliyken bırakılamaz/yok edilemez.'},
+  wings_fire:{name:'Alev Kanadı', type:'wings', wingStyle:'fire', color:0xff5a1a, color2:0xffcf3a, wearable:true, desc:'Ateşten kanatlar. Çift zıplama sağlar.'},
+  wings_crystal:{name:'Kristal Kanat', type:'wings', wingStyle:'crystal', color:0x9dd8ff, color2:0xc99dff, wearable:true, desc:'Kristal berraklığında kanatlar. Çift zıplama sağlar.'},
+  wings_shadow:{name:'Gölge Kanadı', type:'wings', wingStyle:'shadow', color:0x3a2a4a, color2:0x1a1020, wearable:true, desc:'Yarasa tarzı karanlık kanatlar. Çift zıplama sağlar.'},
+  seed_pepper:{name:'Biber Tohumu', type:'seed', color:0xff5a3d, growSeconds:16, rarity:1, fruit:'fruit_pepper', desc:'Hızlı büyüyen ucuz tohum.'},
+  seed_rare: {name:'Nadir Tohum', type:'seed', color:0xba68ff, growSeconds:45, rarity:6, fruit:'fruit_rare', desc:'Nadir, uzun sürede büyür, çok gem verir.'},
+  fruit_pepper:{name:'Biber', type:'fruit', color:0xff5a3d, desc:'Biber tohumundan elde edilen meyve.'},
+  fruit_rare:{name:'Nadir Meyve', type:'fruit', color:0xba68ff, desc:'Nadir tohumdan elde edilen değerli meyve.'},
+  gem:       {name:'Gem', type:'currency', color:0xff4d6d, desc:'Ana para birimi.'},
+  gem_small: {name:'Gem', type:'currency', color:0xff4d6d, desc:'1 değerinde.', tier:1},
+  gem_medium:{name:'Gem', type:'currency', color:0x4da6ff, desc:'5 değerinde.', tier:2},
+  gem_large: {name:'Gem', type:'currency', color:0xb84dff, desc:'10 değerinde.', tier:3},
+
+  // element ağacı (birleştirme malzemesi)
+  elem_dirt:{name:'Toprak Özü', type:'element', color:0x8b5a2b, desc:'Katman 1 element.'},
+  elem_water:{name:'Su Özü', type:'element', color:0x4ac1ff, desc:'Katman 1 element.'},
+  elem_stone:{name:'Taş Özü', type:'element', color:0x8a8a8a, desc:'Katman 1 element.'},
+  elem_lava:{name:'Lav Özü', type:'element', color:0xff5a1a, desc:'Katman 1 element.'},
+  elem_sand:{name:'Kum Özü', type:'element', color:0xe8d18a, desc:'Katman 1 element.'},
+  elem_wood:{name:'Tahta Özü', type:'element', color:0x9a6b3a, desc:'Toprak + Su.'},
+  elem_volcanic:{name:'Volkanik Taş Özü', type:'element', color:0x5a3a3a, desc:'Taş + Lav.'},
+  elem_glass:{name:'Cam Özü', type:'element', color:0xaeeaff, desc:'Kum + Lav.'},
+  elem_iron:{name:'Demir Blok Özü', type:'element', color:0xc7c7d1, desc:'Taş + Volkanik Taş.'},
+  elem_brick:{name:'Tuğla Özü', type:'element', color:0xb04a2f, desc:'Toprak + Lav.'},
+  elem_coal:{name:'Kömür Özü', type:'element', color:0x2b2b2b, desc:'Toprak + Tahta.'},
+  elem_gold:{name:'Altın Blok Özü', type:'element', color:0xffd93a, desc:'Demir + Lav.'},
+  elem_crystal:{name:'Kristal Özü', type:'element', color:0xd88bff, desc:'Cam + Volkanik Taş.'},
+  elem_gunpowder:{name:'Barut Bloğu Özü', type:'element', color:0x3a2a2a, desc:'Kömür + Lav.'},
+  elem_neon:{name:'Sarı Neon Blok Özü', type:'element', color:0xfff23a, desc:'Cam + Altın.'},
+
+  // metalurji ağacı
+  seed_stone_common:{name:'Taş Tohumu', type:'seed', color:0x9a9aa2, growSeconds:10, rarity:1, fruit:'ore_stone', desc:'Bol bulunur.'},
+  seed_crystal_common:{name:'Kristal Blok Tohumu', type:'seed', color:0xd88bff, growSeconds:20, rarity:3, fruit:'ore_crystal', desc:'Orta nadirlikte.'},
+  seed_copper:{name:'Bakır Tohumu', type:'seed', color:0xd6793a, growSeconds:30, rarity:4, fruit:'ore_copper', desc:'Seed Pack\'ten çıkar.'},
+  seed_iron:{name:'Demir Tohumu', type:'seed', color:0xb7b7c0, growSeconds:30, rarity:4, fruit:'ore_iron', desc:'Seed Pack\'ten çıkar.'},
+  seed_aluminum:{name:'Alüminyum Tohumu', type:'seed', color:0xd8d8e0, growSeconds:40, rarity:6, fruit:'ore_aluminum', desc:'Seed Pack\'ten çıkar, nadir.'},
+  seed_gold:{name:'Altın Tohumu', type:'seed', color:0xffd93a, growSeconds:50, rarity:8, fruit:'ore_gold', desc:'Seed Pack\'ten çıkar, çok nadir.'},
+  seed_coal:{name:'Kömür Tohumu', type:'seed', color:0x2b2b2b, growSeconds:25, rarity:3, fruit:'ore_coal', desc:'Çelik yapımında kullanılır.'},
+  ore_stone:{name:'Taş Cevheri', type:'material', color:0x9a9aa2, desc:'Ham malzeme.'},
+  ore_crystal:{name:'Kristal Cevheri', type:'material', color:0xd88bff, desc:'Ham malzeme.'},
+  ore_copper:{name:'Bakır Cevheri', type:'material', color:0xd6793a, desc:'Ham malzeme.'},
+  ore_iron:{name:'Demir Cevheri', type:'material', color:0xb7b7c0, desc:'Ham malzeme.'},
+  ore_aluminum:{name:'Alüminyum Cevheri', type:'material', color:0xd8d8e0, desc:'Ham malzeme.'},
+  ore_gold:{name:'Altın Cevheri', type:'material', color:0xffd93a, desc:'Ham malzeme.'},
+  ore_coal:{name:'Kömür Cevheri', type:'material', color:0x2b2b2b, desc:'Ham malzeme.'},
+  alloy_steel:{name:'Çelik', type:'material', isAlloy:true, color:0x8a8a99, desc:'Demir + Kömür birleşimi.'},
+  alloy_alumbronze:{name:'Alüminyum Bronzu', type:'material', isAlloy:true, color:0xc98a4a, desc:'Bakır + Alüminyum birleşimi.'},
+  alloy_duralumin:{name:'Duralüminyum', type:'material', isAlloy:true, color:0xb8c4d0, desc:'Alüminyum + Bakır + Demir birleşimi.'},
+  alloy_processor:{name:'Elektronik İşlemci', type:'material', isAlloy:true, color:0xffd93a, desc:'Altın + Bakır birleşimi.'},
+  item_buzzsaw:{name:'Döner Testere Blok', type:'block', hp:8, color:0x9a9aa2, desc:'Çelik + Demir + Bakır ile torna makinesinde üretilir.'},
+  item_gun:{name:'Silah', type:'tool', color:0x7a7a85, desc:'Çelik + Duralüminyum ile üretilir.'},
+  item_robot_armor:{name:'Robot Zırh', type:'wings', color:0xb8c4d0, wearable:true, desc:'Duralüminyum + Çelik + Altın ile üretilir.'},
+  item_metal_glove:{name:'Metal Eldiven', type:'tool', color:0x8a8a99, desc:'Çelik + Alüminyum Bronzu ile üretilir.'},
+  lathe:{name:'Torna Bloğu', type:'block', hp:6, color:0x6a6a75, desc:'Dünyaya yerleştir, yanına gidip Torna Makinesi arayüzünden gelişmiş eşyalar üret.'},
+  seedpack:{name:'Seed Pack (100x)', type:'consumable', color:0xffd93a, desc:'Açınca 100 rastgele metal/taş tohumu verir: 10 bakır, 10 demir, 5 alüminyum, 5 altın, 10 kömür, geri kalanı taş/kristal.'},
+};
+const STORE_ITEMS = [
+  {id:'worldlock', price:150, label:'World Lock', cat:'special'},
+  {id:'wings_basic', price:100, label:'Temel Kanat', cat:'special'},
+  {id:'wings_fire', price:220, label:'Alev Kanadı', cat:'special'},
+  {id:'wings_crystal', price:220, label:'Kristal Kanat', cat:'special'},
+  {id:'wings_shadow', price:260, label:'Gölge Kanadı', cat:'special'},
+  {id:'seed_rare', price:12, label:'Nadir Tohum x5', qty:5, cat:'seed'},
+  {id:'seed_pepper', price:4, label:'Biber Tohumu x5', qty:5, cat:'seed'},
+  {id:'dirt', price:1, label:'Toprak x50', qty:50, cat:'block'},
+  {id:'elem_dirt', price:2, label:'Toprak Özü x3', qty:3, cat:'element'},
+  {id:'elem_water', price:2, label:'Su Özü x3', qty:3, cat:'element'},
+  {id:'elem_stone', price:2, label:'Taş Özü x3', qty:3, cat:'element'},
+  {id:'elem_lava', price:3, label:'Lav Özü x3', qty:3, cat:'element'},
+  {id:'elem_sand', price:2, label:'Kum Özü x3', qty:3, cat:'element'},
+  {id:'seedpack', price:60, label:'Seed Pack (100x)', cat:'special'},
+  {id:'lathe', price:300, label:'Torna Bloğu', cat:'special'},
+];
+
+/* ---------- PixiJS kurulum ---------- */
+const app = new PIXI.Application({ view: document.getElementById('game'), resizeTo: window, backgroundColor: 0x77c9f2, antialias:false });
+const TILE=32, WORLD_W=100, WORLD_H=34;
+const DOOR_TX = Math.floor(WORLD_W/2), DOOR_TY = WORLD_H-10; // toprağın (WORLD_H-9) bir üstü
+const bgLayer = new PIXI.Container(); app.stage.addChild(bgLayer);
+const world = new PIXI.Container(); app.stage.addChild(world); world.sortableChildren=true;
+
+const bgLayerFactors = [0.05, 0.1, 0.16, 0.24, 0.34]; // uzaktan yakına doğru paralaks hızı
+let bgTiles = [];
+function initBackground(){
+  bgLayer.removeChildren(); bgTiles=[];
+  const h = app.renderer.height + 100;
+  for(let i=1;i<=5;i++){
+    const tex = PIXI.Texture.from('assets/bg/layer'+i+'.png');
+    const ts = new PIXI.TilingSprite(tex, app.renderer.width+800, h);
+    ts.tileScale.set(h/346);
+    ts.y = -20;
+    bgLayer.addChild(ts);
+    bgTiles.push({sprite:ts, factor:bgLayerFactors[i-1]});
+  }
+  // yıldızlar (atmosfer için üstte kalsın)
+  const stars=new PIXI.Graphics();
+  for(let i=0;i<130;i++){ stars.beginFill(0xffffff, 0.2+Math.random()*0.5); const r=Math.random()<0.85?0.8:1.6; stars.drawCircle(Math.random()*(app.renderer.width+400), Math.random()*260, r); }
+  stars.endFill(); stars.alpha=0.55; bgLayer.addChild(stars); bgLayer._stars=stars;
+  const moon=new PIXI.Graphics();
+  moon.beginFill(0xfff6d8); moon.drawCircle(0,0,38); moon.endFill();
+  moon.beginFill(0xe9d9a8,0.4); moon.drawCircle(-14,-10,7); moon.drawCircle(10,14,5); moon.endFill();
+  moon.beginFill(0xfff6d8,0.12); moon.drawCircle(0,0,54); moon.endFill();
+  moon.x = app.renderer.width*0.78; moon.y = 90; bgLayer.addChild(moon);
+  const cloudLayer = new PIXI.Container(); bgLayer.addChild(cloudLayer); bgLayer._clouds=cloudLayer;
+  for(let i=0;i<6;i++){
+    const cl=new PIXI.Graphics(); cl.beginFill(0xffffff,0.14);
+    cl.drawEllipse(0,0,60,18); cl.drawEllipse(35,-6,40,14); cl.drawEllipse(-35,-4,38,13); cl.endFill();
+    cl.x = Math.random()*(app.renderer.width+600)-100; cl.y = 40+Math.random()*220; cl.alpha=0.5+Math.random()*0.4;
+    cloudLayer.addChild(cl);
+  }
+}
+initBackground();
+window.addEventListener('resize', initBackground);
+
+let currentUser=null, currentWorldName=null, worldData=null;
+let inventory=[], worn={wings:null};
+let hotbar=[null,null,null,null,null,null,null,null], selectedHotbar=0;
+let gems=0, wingsEquipped=false, jumpHoldTime=0, doubleJumped=false, prevJumpKeyHeld=false, jumpStage=0;
+const GRAVITY=0.85;
+const player={x:WORLD_W/2*TILE,y:5*TILE,vx:0,vy:0,onGround:false,facing:1};
+let walkPhase=0;
+
+/* ---------- Doku üretimi: gerçek kontürlü/desenli bloklar ---------- */
+function drawBlockTexture(def, edges){
+  edges = edges || {top:true,right:true,bottom:true,left:true};
+  const g=new PIXI.Graphics();
+  const [c1,c2,c3]=def.palette;
+  g.beginFill(c1); g.drawRect(0,0,32,32); g.endFill();
+  // bevel/highlight SADECE gerçek sınırlarda (hava veya farklı blok tipiyle komşuluk) çizilir,
+  // aynı tip bloklar arasında çizgi olmaz — bitişik, kesintisiz bir kütle gibi görünür
+  if(edges.top){ g.beginFill(0xffffff,0.14); g.drawRect(0,0,32,3); g.endFill(); }
+  if(edges.left){ g.beginFill(0xffffff,0.1); g.drawRect(0,0,3,32); g.endFill(); }
+  if(edges.bottom){ g.beginFill(c3,0.4); g.drawRect(0,28,32,4); g.endFill(); }
+  if(edges.right){ g.beginFill(c3,0.32); g.drawRect(28,0,4,32); g.endFill(); }
+  for(let i=0;i<14;i++){
+    g.beginFill(c3,0.22+Math.random()*0.22);
+    const sz=1.5+Math.random()*3;
+    g.drawRect(2+Math.random()*27, 2+Math.random()*27, sz, sz);
+  }
+  g.endFill();
+  if(def.grassTop && edges.top){
+    g.beginFill(0x5fd15f); g.drawRect(0,0,32,10); g.endFill();
+    g.beginFill(0x4caf50); g.drawRect(0,4,32,6); g.endFill();
+    g.beginFill(0x2e6e30); for(let i=0;i<7;i++){ g.drawRect(1+i*4.4,6,2.4,5); } g.endFill();
+    g.beginFill(0xffffff,0.25); g.drawRect(0,0,32,2); g.endFill();
+  }
+  if(def.cracked){
+    g.lineStyle(1.4,0x1a1c20,0.7);
+    g.moveTo(6,4); g.lineTo(14,14); g.lineTo(9,24); g.moveTo(14,14); g.lineTo(24,10);
+    g.moveTo(18,20); g.lineTo(26,26); g.lineStyle(0);
+  }
+  if(def.sparkle){
+    // kristal iç parlaklık damarları
+    g.lineStyle(2,0xffffff,0.5); g.moveTo(8,26); g.lineTo(16,10); g.lineTo(24,24); g.lineStyle(0);
+    g.beginFill(0xffffff,0.9); g.drawPolygon([16,6,19,12,16,18,13,12]); g.endFill();
+    g.beginFill(0xffffff,0.6); g.drawPolygon([8,20,10,24,8,28,6,24]); g.endFill();
+    g.beginFill(0xffffff,0.6); g.drawPolygon([24,16,26,20,24,24,22,20]); g.endFill();
+  }
+  if(def.hazard){
+    g.beginFill(0xffcc33,0.9);
+    for(let i=-1;i<5;i++){ g.drawPolygon([i*8,32, i*8+8,32, i*8+4,26]); }
+    g.endFill();
+  }
+  if(def.special==='lock'){
+    g.beginFill(0x8a5f10); g.drawRoundedRect(8,14,16,13,3); g.endFill();
+    g.beginFill(0xa8740f); g.drawRoundedRect(8,14,16,4,3); g.endFill();
+    g.lineStyle(3.4,0x8a5f10); g.drawCircle(16,13,5.5); g.lineStyle(0);
+    g.beginFill(0xfff4c2); g.drawCircle(16,19,2.4); g.endFill();
+    g.beginFill(0x6b4a10); g.drawRect(15,20,2,4); g.endFill();
+    g.lineStyle(1,0xfff4c2,0.5); g.drawRoundedRect(9,15,14,3,2); g.lineStyle(0);
+  }
+  // dış kontür SADECE gerçek sınır kenarlarında (komşu tarafında)
+  g.lineStyle(1.6,0x000000,0.45);
+  if(edges.top){ g.moveTo(0,0.5); g.lineTo(32,0.5); }
+  if(edges.bottom){ g.moveTo(0,31.5); g.lineTo(32,31.5); }
+  if(edges.left){ g.moveTo(0.5,0); g.lineTo(0.5,32); }
+  if(edges.right){ g.moveTo(31.5,0); g.lineTo(31.5,32); }
+  g.lineStyle(0);
+  return app.renderer.generateTexture(g);
+}
+const connectedTexCache={};
+function connectedBlockTex(dispId, x, y){
+  const def=ITEMS[dispId];
+  const at=(dx,dy)=>{
+    const nx=x+dx, ny=y+dy;
+    if(nx<0||nx>=WORLD_W||ny<0||ny>=WORLD_H) return null;
+    return displayTexId(nx,ny);
+  };
+  const edges={ top:at(0,-1)!==dispId, bottom:at(0,1)!==dispId, left:at(-1,0)!==dispId, right:at(1,0)!==dispId };
+  const key=dispId+'_'+(edges.top?1:0)+(edges.right?1:0)+(edges.bottom?1:0)+(edges.left?1:0);
+  if(!connectedTexCache[key]) connectedTexCache[key]=drawBlockTexture(def, edges);
+  return connectedTexCache[key];
+}
+function drawItemTexture(id){
+  const it=ITEMS[id]; const g=new PIXI.Graphics();
+  if(it.type==='seed'){
+    g.beginFill(0x8b5a2b); g.drawEllipse(16,21,9,6); g.endFill();
+    g.lineStyle(1.2,0x000000,0.5); g.drawEllipse(16,21,9,6); g.lineStyle(0);
+    g.beginFill(it.color); g.drawEllipse(16,13,6,9); g.endFill();
+    g.lineStyle(1.2,0x000000,0.5); g.drawEllipse(16,13,6,9); g.lineStyle(0);
+  } else if(it.type==='fruit'){
+    g.beginFill(it.color); g.drawCircle(16,18,10); g.endFill();
+    g.lineStyle(1.2,0x000000,0.5); g.drawCircle(16,18,10); g.lineStyle(0);
+    g.beginFill(0x3a7a2f); g.drawRect(14,5,4,6); g.endFill();
+  } else if(it.type==='wings'){
+    const style = it.wingStyle||'angel';
+    const c1=it.color, c2=it.color2||it.color;
+    g.lineStyle(1.3,0x000000,0.35);
+    if(style==='fire'){
+      // alevli/ejderha kanadı: sivri, çentikli kenarlar
+      const spikes=[[16,4],[24,2],[22,9],[30,7],[25,14],[31,17],[24,19],[27,26],[19,22],[16,28],[13,22],[5,26],[8,19],[1,17],[7,14],[2,7],[10,9],[8,2]];
+      g.beginFill(c1); g.drawPolygon(spikes); g.endFill();
+      g.beginFill(c2,0.7); g.drawPolygon([16,8,22,10,18,16,16,24,14,16,10,10]); g.endFill();
+    } else if(style==='crystal'){
+      // kristal/buz kanadı: keskin, şeffaf çokgen segmentler
+      g.beginFill(c1,0.85); g.drawPolygon([16,3,27,9,29,17,16,16]); g.endFill();
+      g.beginFill(c2,0.7); g.drawPolygon([16,16,29,17,24,27,16,22]); g.endFill();
+      g.beginFill(c1,0.85); g.drawPolygon([16,3,5,9,3,17,16,16]); g.endFill();
+      g.beginFill(c2,0.7); g.drawPolygon([16,16,3,17,8,27,16,22]); g.endFill();
+      g.lineStyle(0.8,0xffffff,0.6); g.moveTo(16,3); g.lineTo(16,22); g.lineStyle(0);
+    } else if(style==='shadow'){
+      // gölge/yarasa kanadı: zarlı, sivri parmaklı
+      g.beginFill(c1,0.92);
+      g.drawPolygon([16,6, 26,2, 24,10, 31,9, 25,15, 30,20, 22,18, 21,26, 16,20]);
+      g.drawPolygon([16,6, 6,2, 8,10, 1,9, 7,15, 2,20, 10,18, 11,26, 16,20]);
+      g.endFill();
+      g.lineStyle(0.9,0x000000,0.4); g.moveTo(16,6); g.lineTo(31,9); g.moveTo(16,6); g.lineTo(1,9); g.lineStyle(0);
+    } else {
+      // klasik melek kanadı
+      g.beginFill(c1,0.92); g.drawPolygon([16,4,30,16,16,28,20,16]); g.drawPolygon([16,4,2,16,16,28,12,16]); g.endFill();
+      g.beginFill(0xffffff,0.35); g.drawPolygon([16,4,23,11,16,16,14,11]); g.drawPolygon([16,4,9,11,16,16,18,11]); g.endFill();
+    }
+    g.lineStyle(0);
+  } else if(it.type==='currency'){
+    const tier = it.tier||1;
+    const scale = tier===3?1.15 : tier===2?1.0 : 0.85;
+    const cx=16, cy=17;
+    if(tier>=2){ g.beginFill(it.color,0.25); g.drawCircle(cx,cy,15*scale); g.endFill(); } // dış parıltı halesi
+    g.lineStyle(1.2,0x000000,0.35);
+    const pts = tier===3
+      ? [cx,cy-15*scale, cx+9*scale,cy-8*scale, cx+11*scale,cy+6*scale, cx,cy+15*scale, cx-11*scale,cy+6*scale, cx-9*scale,cy-8*scale]
+      : [cx,cy-13*scale, cx+11*scale,cy-2*scale, cx+8*scale,cy+13*scale, cx-8*scale,cy+13*scale, cx-11*scale,cy-2*scale];
+    g.beginFill(it.color); g.drawPolygon(pts); g.endFill();
+    g.beginFill(0xffffff,0.45); g.drawPolygon([cx,cy-13*scale, cx+6*scale,cy-3*scale, cx,cy-1*scale, cx-6*scale,cy-3*scale]); g.endFill();
+    if(tier>=2){ g.lineStyle(1,0xffffff,0.5); g.moveTo(cx,cy-13*scale); g.lineTo(cx,cy+13*scale); g.lineStyle(0); }
+    if(tier===3){
+      // ekstra pırıltı yıldızları
+      [[cx-10,cy-10],[cx+11,cy-4],[cx-4,cy+13]].forEach(([px,py])=>{
+        g.beginFill(0xffffff,0.9); g.drawPolygon([px,py-2.5, px+0.8,py-0.8, px+2.5,py, px+0.8,py+0.8, px,py+2.5, px-0.8,py+0.8, px-2.5,py, px-0.8,py-0.8]); g.endFill();
+      });
+    }
+    g.lineStyle(0);
+  } else if(it.type==='tool' && id==='wrench'){
+    g.lineStyle(1.4,0x000000,0.4);
+    g.beginFill(it.color);
+    g.drawCircle(8,8,6); g.drawCircle(8,8,3);
+    g.drawPolygon([10,10, 26,26, 24,28, 8,12]);
+    g.drawCircle(26,26,5); g.drawCircle(26,26,2.5);
+    g.endFill(); g.lineStyle(0);
+    g.beginFill(0xffffff,0.25); g.drawCircle(7,7,2); g.endFill();
+  } else if(it.type==='tool'){
+    g.beginFill(0x7a5c3a); g.drawRoundedRect(4,16,10,8,2); g.endFill();
+    g.beginFill(it.color); g.drawRoundedRect(12,8,16,14,4); g.endFill();
+    g.lineStyle(1.2,0x000000,0.4); g.drawRoundedRect(12,8,16,14,4); g.lineStyle(0);
+  } else if(it.type==='lock'){
+    return drawBlockTexture(ITEMS.worldlock);
+  } else if(it.type==='block'){
+    return drawBlockTexture(it);
+  } else if(it.type==='element'){
+    // element/öz: parlayan damla şekli
+    const c=it.color||0xaaaaaa;
+    g.lineStyle(1.3,0x000000,0.45);
+    g.beginFill(c); g.drawPolygon([16,3, 22,13, 24,20, 21,26, 16,29, 11,26, 8,20, 10,13]); g.endFill();
+    g.lineStyle(0);
+    g.beginFill(0xffffff,0.4); g.drawPolygon([16,3, 19,10, 16,14, 13,10]); g.endFill();
+    g.beginFill(0xffffff,0.25); g.drawCircle(13,19,1.6); g.endFill();
+  } else if(it.type==='material' && it.isAlloy){
+    // alaşım: pürüzsüz, parlak, dikdörtgen külçe (ingot)
+    const c=it.color||0xaaaaaa;
+    g.lineStyle(1.4,0x000000,0.5);
+    g.beginFill(c); g.drawPolygon([6,12, 26,10, 27,21, 7,23]); g.endFill();
+    g.lineStyle(0);
+    g.beginFill(0xffffff,0.5); g.drawPolygon([6,12, 26,10, 25,13, 7,15]); g.endFill();
+    g.beginFill(0x000000,0.2); g.drawPolygon([7,20, 27,18, 27,21, 7,23]); g.endFill();
+    g.lineStyle(1,0xffffff,0.35); g.moveTo(10,13); g.lineTo(9,22); g.lineStyle(0);
+  } else if(it.type==='material'){
+    // ham cevher: pürüzlü, düzensiz kaya/nugget şekli
+    const c=it.color||0xaaaaaa;
+    g.lineStyle(1.4,0x000000,0.5);
+    g.beginFill(c); g.drawPolygon([13,4, 21,6, 27,13, 25,21, 18,27, 10,25, 5,18, 7,10]); g.endFill();
+    g.lineStyle(0);
+    g.beginFill(0xffffff,0.3); g.drawPolygon([13,4, 21,6, 17,11, 11,9]); g.endFill();
+    g.beginFill(0x000000,0.2); g.drawPolygon([10,25, 18,27, 25,21, 18,22]); g.endFill();
+    g.beginFill(0xffffff,0.2); g.drawCircle(19,15,1.5); g.endFill();
+  } else if(it.type==='consumable'){
+    const c=it.color||0xffd93a;
+    g.lineStyle(1.6,0x5a4200,0.8);
+    g.beginFill(0x3a2a10); g.drawRoundedRect(4,6,24,22,4); g.endFill();
+    g.lineStyle(0);
+    g.beginFill(c); g.drawRoundedRect(6,8,20,18,3); g.endFill();
+    g.beginFill(0xffffff,0.3); g.drawCircle(11,14,2); g.drawCircle(19,20,1.6); g.drawCircle(21,12,1.4); g.endFill();
+    g.lineStyle(2,0x5a4200,0.8); g.moveTo(4,15); g.lineTo(28,15); g.lineStyle(0);
+  }
+  return app.renderer.generateTexture(g);
+}
+const texCache={};
+function tex(id){ if(!texCache[id]) texCache[id]=drawItemTexture(id); return texCache[id]; }
+
+/* ---------- Karakter (gerçek sprite tabanlı animasyon) ---------- */
+const CHAR_ANIM_DEF = { idle:{frames:5}, walk:{frames:8}, jump:{frames:4}, attack:{frames:6} };
+let charAnimTextures = null;
+async function loadCharacterAssets(){
+  charAnimTextures = {};
+  for(const name of Object.keys(CHAR_ANIM_DEF)){
+    const tex = await PIXI.Assets.load('assets/char/player_'+name+'.png');
+    tex.baseTexture.scaleMode = PIXI.SCALE_MODES.NEAREST;
+    const n = CHAR_ANIM_DEF[name].frames;
+    const frames=[];
+    for(let i=0;i<n;i++) frames.push(new PIXI.Texture(tex.baseTexture, new PIXI.Rectangle(i*80,0,80,64)));
+    charAnimTextures[name]=frames;
+  }
+}
+function setCharAnim(c, name, opts){
+  opts = opts||{};
+  if(c._currentAnimName===name && c._anim.playing) return;
+  c._currentAnimName=name;
+  c._anim.textures = charAnimTextures[name];
+  c._anim.animationSpeed = opts.speed||0.15;
+  c._anim.loop = opts.loop!==false;
+  c._anim.gotoAndPlay(0);
+}
+function buildCharacter(){
+  const c=new PIXI.Container();
+  const wing=new PIXI.Sprite(tex('wings_basic'));
+  wing.anchor.set(0.5); wing.position.set(-2,-13); wing.visible=false; wing.scale.set(1.0); wing.zIndex=-1;
+  c.addChild(wing); c._wing=wing; c._wingId='wings_basic';
+
+  const anim=new PIXI.AnimatedSprite(charAnimTextures.idle);
+  anim.anchor.set(0.5, 0.67); anim.animationSpeed=0.08; anim.play();
+  c.addChild(anim); c._anim=anim; c._currentAnimName='idle';
+  return c;
+}
+function setCharWing(c, wingId){
+  if(!wingId){ c._wing.visible=false; return; }
+  if(c._wingId!==wingId){ c._wing.texture=tex(wingId); c._wingId=wingId; }
+  c._wing.visible=true;
+}
+let charAssetsPromise = loadCharacterAssets();
+let charSprite=null, nameLabel=null;
+async function ensureCharacterReady(){
+  await charAssetsPromise;
+  if(!charSprite){
+    charSprite=buildCharacter(); charSprite.zIndex=50; world.addChild(charSprite);
+    nameLabel=new PIXI.Text('',{fontFamily:'Trebuchet MS',fontSize:12,fill:0xffffff,stroke:0x000000,strokeThickness:3});
+    nameLabel.anchor.set(0.5); nameLabel.zIndex=51; world.addChild(nameLabel);
+  }
+}
+
+/* ---------- Diğer oyuncular (multiplayer) ---------- */
+const remotePlayers={}; // socketId -> {container, label, targetX, targetY, dir}
+function addRemotePlayer(p){
+  if(remotePlayers[p.id] || !charAnimTextures) return;
+  const c=buildCharacter(); c.zIndex=49; world.addChild(c);
+  const label=new PIXI.Text(p.username,{fontFamily:'Trebuchet MS',fontSize:12,fill:0xffffff,stroke:0x000000,strokeThickness:3});
+  label.anchor.set(0.5); label.zIndex=49; world.addChild(label);
+  c.x=p.x; c.y=p.y; label.x=p.x; label.y=p.y-30;
+  if(p.worn && p.worn.wings){ setCharWing(c, p.worn.wings); }
+  remotePlayers[p.id]={id:p.id, container:c, label, x:p.x, y:p.y, targetX:p.x, targetY:p.y, dir:p.dir||1, anim:'idle', username:p.username};
+}
+function moveRemotePlayer(p){
+  const rp=remotePlayers[p.id]; if(!rp) return;
+  rp.targetX=p.x; rp.targetY=p.y; rp.dir=p.dir; rp.anim=p.anim||'idle';
+}
+function removeRemotePlayer(id){
+  const rp=remotePlayers[id]; if(!rp) return;
+  world.removeChild(rp.container); world.removeChild(rp.label);
+  if(rp.bubble) world.removeChild(rp.bubble);
+  delete remotePlayers[id];
+}
+function setRemoteWorn(id, worn){
+  const rp=remotePlayers[id]; if(!rp) return;
+  setCharWing(rp.container, worn && worn.wings);
+}
+function clearRemotePlayers(){ Object.keys(remotePlayers).forEach(removeRemotePlayer); }
+function updateRemotePlayers(delta){
+  Object.values(remotePlayers).forEach(rp=>{
+    rp.x += (rp.targetX-rp.x)*0.25; rp.y += (rp.targetY-rp.y)*0.25;
+    rp.container.x=rp.x; rp.container.y=rp.y; rp.container.scale.x=-rp.dir;
+    setCharAnim(rp.container, rp.anim==='walk'?'walk':'idle', {speed: rp.anim==='walk'?0.18:0.08});
+    rp.label.x=rp.x; rp.label.y=rp.y-30;
+    if(rp.bubble){
+      rp.bubbleTimer-=delta/60;
+      rp.bubble.x=rp.x; rp.bubble.y=rp.y-34;
+      rp.bubble.alpha = rp.bubbleTimer<1? Math.max(0,rp.bubbleTimer):1;
+      if(rp.bubbleTimer<=0){ world.removeChild(rp.bubble); rp.bubble=null; }
+    }
+  });
+}
+let lastMoveSent=0;
+function sendMoveIfChanged(){
+  if(!socket || !socket.connected || !gameRunning) return;
+  const now=Date.now();
+  if(now-lastMoveSent<60) return; // saniyede ~16 kez ile sınırla
+  lastMoveSent=now;
+  socket.emit('player:move', {x:player.x, y:player.y, dir:player.facing, anim: Math.abs(player.vx)>0.4?'walk':'idle'});
+}
+
+/* ---------- Dünya ---------- */
+function newWorldTiles(){
+  const tiles=[];
+  for(let y=0;y<WORLD_H;y++){ tiles.push([]);
+    for(let x=0;x<WORLD_W;x++){
+      let id=null;
+      if(y>=WORLD_H-9){ id=(y===WORLD_H-9)?'grassdirt':(y>WORLD_H-4?'cave':'dirt'); }
+      if(y>WORLD_H-4 && y<WORLD_H-1 && Math.random()<0.09) id='crystal';
+      if(y===WORLD_H-1) id='bedrock';
+      tiles[y].push(id);
+    } }
+  return tiles;
+}
+const tileSprites={}, hpMap={};
+function displayTexId(x,y){
+  const id=worldData.tiles[y][x];
+  if(!id) return id;
+  if(id==='dirt' || id==='grassdirt'){
+    const above = y>0 ? worldData.tiles[y-1][x] : null;
+    return above ? 'dirt' : 'grassdirt';
+  }
+  return id;
+}
+function renderTile(x,y){
+  const key=x+'_'+y; const id=worldData.tiles[y][x];
+  if(tileSprites[key]){ world.removeChild(tileSprites[key]); delete tileSprites[key]; }
+  if(id){
+    const dispId=displayTexId(x,y);
+    const texture = ITEMS[dispId].type==='block' ? connectedBlockTex(dispId,x,y) : tex(dispId);
+    const s=new PIXI.Sprite(texture); s.x=x*TILE; s.y=y*TILE; s.zIndex=1; world.addChild(s); tileSprites[key]=s;
+  }
+  delete hpMap[key];
+}
+function renderTileAndNeighbors(x,y){
+  renderTile(x,y);
+  if(x>0) renderTile(x-1,y);
+  if(x<WORLD_W-1) renderTile(x+1,y);
+  if(y>0) renderTile(x,y-1);
+  if(y<WORLD_H-1) renderTile(x,y+1);
+}
+function renderAllTiles(){
+  Object.values(tileSprites).forEach(s=>world.removeChild(s));
+  for(const k in tileSprites) delete tileSprites[k];
+  for(const k in hpMap) delete hpMap[k];
+  for(let y=0;y<WORLD_H;y++) for(let x=0;x<WORLD_W;x++) renderTile(x,y);
+}
+let plants=[]; const plantSprites={};
+function plantStage(p){
+  const el=(Date.now()-p.plantedAt)/1000, total=ITEMS[p.itemId].growSeconds, frac=Math.min(1,el/total);
+  if(frac>=1) return 'ready'; if(frac>0.66) return 'stage3'; if(frac>0.33) return 'stage2'; return 'stage1';
+}
+function renderPlants(){
+  Object.values(plantSprites).forEach(s=>world.removeChild(s));
+  for(const k in plantSprites) delete plantSprites[k];
+  plants.forEach(p=>{
+    const stage=plantStage(p), it=ITEMS[p.itemId];
+    const g=new PIXI.Graphics();
+    const h=stage==='stage1'?6:stage==='stage2'?14:stage==='stage3'?22:28;
+    g.beginFill(0x5a3d1f); g.drawRect(-2,-h*0.3,4,h*0.3); g.endFill();
+    g.beginFill(it.color); g.drawCircle(0,-h*0.3-6, stage==='ready'?11:5); g.endFill();
+    g.lineStyle(1.4,0x000000,0.4); g.drawCircle(0,-h*0.3-6, stage==='ready'?11:5); g.lineStyle(0);
+    if(stage==='ready'){ g.lineStyle(2,0xffe680); g.drawCircle(0,-h*0.3-6,14); g.lineStyle(0); }
+    g.x=p.x*TILE+16; g.y=p.y*TILE+32; g.zIndex=2;
+    world.addChild(g); plantSprites[p.x+'_'+p.y]=g;
+  });
+}
+
+/* ---------- Ortam canlılığı: havada süzülen parıldayan zerrecikler ---------- */
+let ambient=[];
+let doorSprite=null;
+function createSpawnDoor(){
+  if(doorSprite){ world.removeChild(doorSprite); doorSprite=null; }
+  const d=new PIXI.Container();
+  const g=new PIXI.Graphics();
+  // sci-fi/kapı çerçevesi
+  g.beginFill(0x2b3a4a); g.drawRoundedRect(-14,-30,28,30,4); g.endFill();
+  g.lineStyle(2,0x6fe3ff,0.9); g.drawRoundedRect(-14,-30,28,30,4); g.lineStyle(0);
+  g.beginFill(0x0e1620); g.drawRoundedRect(-10,-26,20,22,3); g.endFill();
+  g.beginFill(0x1c7a99,0.55); g.drawRoundedRect(-10,-26,20,22,3); g.endFill();
+  g.lineStyle(1.4,0x9df3ff,0.8); g.moveTo(0,-26); g.lineTo(0,-4); g.lineStyle(0);
+  g.beginFill(0x9df3ff,0.9); g.drawCircle(-6,-15,1.6); g.drawCircle(6,-15,1.6); g.endFill();
+  d.addChild(g);
+  const label=new PIXI.Text('Çıkış',{fontFamily:'Trebuchet MS',fontSize:10,fill:0xbdf3ff,stroke:0x000000,strokeThickness:3});
+  label.anchor.set(0.5); label.y=-36; d.addChild(label);
+  d.x = DOOR_TX*TILE+16; d.y = DOOR_TY*TILE+32; d.zIndex=6;
+  d.eventMode='static'; d.cursor='pointer';
+  d.on('pointerdown', ()=>{
+    const ptx=Math.floor(player.x/TILE), pty=Math.floor(player.y/TILE);
+    if(Math.abs(ptx-DOOR_TX)<=2 && Math.abs(pty-DOOR_TY)<=2){ playSfx('button'); exitToWorldScreen(); }
+    else addChatMsg('world','Sistem','Kapıya yaklaşman lazım.');
+  });
+  world.addChild(d); doorSprite=d;
+}
+function initAmbient(){
+  ambient.forEach(a=>world.removeChild(a.g)); ambient=[];
+  for(let i=0;i<22;i++){
+    const g=new PIXI.Graphics();
+    const col=[0xfff2a8,0x9be7ff,0xffd6f0][i%3];
+    g.beginFill(col,0.8); g.drawCircle(0,0,1.4+Math.random()*1.2); g.endFill();
+    g.beginFill(col,0.25); g.drawCircle(0,0,4); g.endFill();
+    g.x=Math.random()*WORLD_W*TILE; g.y=Math.random()*WORLD_H*TILE; g.zIndex=4;
+    world.addChild(g);
+    ambient.push({g, baseX:g.x, t:Math.random()*10, spd:0.3+Math.random()*0.4});
+  }
+}
+function updateAmbient(delta){
+  ambient.forEach(a=>{
+    a.t+=delta*0.02*a.spd;
+    a.g.y -= 0.15*a.spd*delta;
+    a.g.x = a.baseX + Math.sin(a.t*3)*14;
+    a.g.alpha = 0.5+Math.sin(a.t*5)*0.5;
+    if(a.g.y< -20){ a.g.y = WORLD_H*TILE+10; a.baseX=Math.random()*WORLD_W*TILE; }
+  });
+}
+
+/* ---------- Parçacık patlaması (blok kırılınca) ---------- */
+let particles=[];
+function spawnParticles(tx,ty,palette){
+  for(let i=0;i<10;i++){
+    const p=new PIXI.Graphics();
+    const col=palette[Math.floor(Math.random()*palette.length)];
+    p.beginFill(col); p.drawRect(0,0,3+Math.random()*3,3+Math.random()*3); p.endFill();
+    p.x=tx*TILE+16; p.y=ty*TILE+16; p.zIndex=6; world.addChild(p);
+    particles.push({g:p, vx:(Math.random()-0.5)*5, vy:-Math.random()*5-1, life:0, max:0.6+Math.random()*0.4});
+  }
+}
+function updateParticles(delta){
+  for(let i=particles.length-1;i>=0;i--){
+    const pt=particles[i]; pt.life+=delta/60;
+    pt.vy+=GRAVITY*0.4*delta;
+    pt.g.x+=pt.vx*delta; pt.g.y+=pt.vy*delta;
+    pt.g.alpha = Math.max(0, 1-pt.life/pt.max);
+    if(pt.life>=pt.max){ world.removeChild(pt.g); particles.splice(i,1); }
+  }
+}
+
+/* ---------- Düşen itemler (sunucu kaynaklı, sabit konumlu) ---------- */
+let drops=[]; // {id,x,y,itemId,count,graphic,collecting}
+function spawnDrop(tx,ty,itemId,id,count){
+  count = count||1;
+  const isGem = itemId==='gem';
+  const gemTexId = isGem ? (count>=10?'gem_large':count>=5?'gem_medium':'gem_small') : itemId;
+  const size = isGem ? (count>=10?18:count>=5?15:12) : 18;
+  const g=new PIXI.Sprite(tex(gemTexId)); g.width=size; g.height=size; g.anchor.set(0); g.zIndex=3;
+  const cont=new PIXI.Container(); cont.addChild(g); cont.zIndex=3;
+  if(count>1){
+    const qty=new PIXI.Text(String(count),{fontFamily:'Trebuchet MS',fontSize:10,fontWeight:'bold',fill:0xffffff,stroke:0x000000,strokeThickness:3});
+    qty.anchor.set(1,1); qty.x=size+2; qty.y=size+3; cont.addChild(qty);
+  }
+  const baseX=tx*TILE+16-size/2, baseY=ty*TILE+16-size/2;
+  cont.x=baseX; cont.y=baseY; world.addChild(cont);
+  const d = {id, x:tx*TILE+16, y:ty*TILE+16, itemId, count, graphic:cont, bobSeed:Math.random()*10, collecting:false};
+  drops.push(d);
+  return d;
+}
+function updateDrops(delta){
+  drops.forEach(d=>{
+    const bob = Math.sin(Date.now()/650 + d.bobSeed)*2.5;
+    const half = (d.itemId==='gem') ? (d.count>=10?9:d.count>=5?7.5:6) : 9;
+    d.graphic.x = d.x-half; d.graphic.y = d.y-half+bob;
+    if(d.collecting) return;
+    const dx=d.x-player.x, dy=d.y-player.y;
+    const playerOverlapping = Math.abs(dx)<20 && Math.abs(dy)<26;
+    if(playerOverlapping){ d.collecting=true; collectDrop(d); }
+  });
+}
+async function collectDrop(d){
+  try{
+    const resp = await emitAsync('drop:collect', {id:d.id});
+    const gemsBefore=gems;
+    gems = resp.gems; inventory = resp.inventory;
+    $('gemCount').textContent=gems;
+    if(d.itemId==='gem'){ floatGemAt(player.x, player.y, gems-gemsBefore); playSfx('gem'); } else { playSfx('pickup'); }
+    buildHotbarUI();
+  }catch(e){ d.collecting=false; } // toplanamadıysa (başkası aldı vb.) tekrar denenebilsin
+}
+function floatGemAt(wx,wy,amount){
+  const sx=wx*zoom-camX, sy=wy*zoom-camY;
+  const el=document.createElement('div'); el.className='floatgem'; el.textContent='+'+amount+' 💎';
+  el.style.left=sx+'px'; el.style.top=sy+'px'; $('floatText').appendChild(el);
+  setTimeout(()=>el.remove(),1000);
+}
+
+/* ---------- Hesap / dünya akışı ---------- */
+$('btnPlay').onclick=()=>{
+  hide('mainMenu');
+  if(currentUser){ show('worldScreen'); $('gemPreview').textContent=gems; refreshWorldList(); }
+  else show('loginScreen');
+};
+$('btnHow').onclick=()=>alert("A/D: hareket, W veya Space: zıplama (kanat varsa havada tekrar basınca çift zıplarsın)\nSOL TIK basılı tut: envanterden YUMRUK seçiliyken blok kır (aralık: etrafındaki ~2-3 blok)\nSAĞ TIK: elindeki bloğu/tohumu/World Lock'u yerleştir (tohum boş karonun ALTINDA toprak varsa dikilir)\nOlgun bitkiye SOL tık: hasat et\nKırılan bloktan gem/tohum/blok şansa göre yere düşer, üzerine gel topla\nFare tekerleği: yakınlaş/uzaklaş\n1-8: hotbar, E: envanter\nEnter: chat aç ve yaz (max 140 karakter), Esc: kapat");
+$('btnBackMenu').onclick=()=>{ hide('loginScreen'); show('mainMenu'); };
+
+$('btnLogin').onclick=async()=>{
+  const name=$('loginName').value.trim(), pass=$('loginPass').value;
+  if(!name||!pass){ $('loginMsg').textContent='İsim ve şifre gir.'; return; }
+  $('loginMsg').textContent='Bağlanıyor...';
+  try{
+    let data;
+    try{
+      data = await apiPost('/api/auth/login', {username:name, password:pass});
+    }catch(loginErr){
+      // giriş başarısızsa hesap yok demektir, otomatik kayıt dene
+      try{
+        data = await apiPost('/api/auth/register', {username:name, password:pass});
+      }catch(regErr){
+        // register de reddettiyse (409 = kullanıcı adı dolu) demek ki şifre yanlıştı
+        $('loginMsg').textContent = regErr.message.includes('alınmış') ? 'Şifre yanlış.' : regErr.message;
+        return;
+      }
+    }
+    authToken = data.token;
+    currentUser = data.user;
+    inventory = data.user.inventory || [];
+    worn = data.user.worn || {wings:null};
+    gems = data.user.gems || 0;
+    wingsEquipped = !!worn.wings;
+    hotbar=['fist', inventory.find(i=>i.id==='dirt')?.id, inventory.find(i=>i.id==='seed_pepper')?.id, null,null,null,null,null];
+    $('loginMsg').textContent=''; hide('loginScreen'); show('worldScreen');
+    $('gemPreview').textContent=gems; refreshWorldList();
+  }catch(e){
+    $('loginMsg').textContent = e.message || 'Sunucuya bağlanılamadı.';
+  }
+};
+async function refreshWorldList(){
+  const list=$('worldList'); list.innerHTML='<div style="opacity:.6;font-size:11px">Yükleniyor...</div>';
+  try{
+    const {worlds} = await apiGet('/api/worlds');
+    list.innerHTML='';
+    if(!worlds.length){ list.innerHTML='<div style="opacity:.6;font-size:11px">Henüz aktif dünya yok, bir tane oluştur!</div>'; return; }
+    worlds.forEach(w=>{
+      const d=document.createElement('div'); d.className='worldItem';
+      d.innerHTML=`<span>${w.locked?'🔒':'🌍'} ${w.name} <span style="opacity:.6">(${w.owner}, 👤${w.online})</span></span>`;
+      const btn=document.createElement('button'); btn.textContent='Gir'; btn.style.fontSize='11px'; btn.style.padding='4px 8px';
+      btn.onclick=()=>enterWorld(w.name); d.appendChild(btn); list.appendChild(d);
+    });
+  }catch(e){ list.innerHTML='<div style="color:#ffb3b3;font-size:11px">Dünyalar yüklenemedi: '+e.message+'</div>'; }
+}
+$('btnEnterWorld').onclick=()=>{ const wn=$('worldName').value.trim().toUpperCase(); if(wn) enterWorld(wn); };
+$('btnLogout').onclick=()=>{ if(socket) socket.disconnect(); currentUser=null; authToken=null; hide('worldScreen'); show('mainMenu'); };
+
+function connectSocket(){
+  return new Promise((resolve,reject)=>{
+    socket = io(API_BASE, {transports:['websocket']});
+    socket.on('connect_error', (e)=> reject(new Error('Sunucuya bağlanılamadı: '+e.message)));
+    socket.once('connect', resolve);
+  });
+}
+function wireSocketEvents(){
+  socket.off(); // önceki dünyadan kalan dinleyicileri temizle
+  socket.on('player:join', (p)=> addRemotePlayer(p));
+  socket.on('player:moved', (p)=> moveRemotePlayer(p));
+  socket.on('player:leave', (p)=> removeRemotePlayer(p.id));
+  socket.on('player:wornChanged', (p)=> setRemoteWorn(p.id, p.worn));
+  socket.on('block:hit', ({tx,ty})=>{ shakeTile(tx,ty); spawnParticles(tx,ty, ITEMS[worldData.tiles[ty][tx]]?.palette||[0xcccccc,0x999999]); playSfx('hit'); });
+  socket.on('block:broken', ({tx,ty,drops})=>{
+    const existing=worldData.tiles[ty][tx];
+    if(existing==='worldlock'){ worldData.locked=false; updateLockInfo(); }
+    worldData.tiles[ty][tx]=null; renderTileAndNeighbors(tx,ty);
+    playSfx('break');
+    (drops||[]).forEach((d,i)=> setTimeout(()=> spawnDrop(d.tx, d.ty, d.itemId, d.id, d.count), i*70));
+    buildHotbarUI();
+  });
+  socket.on('block:placed', ({tx,ty,itemId})=>{
+    worldData.tiles[ty][tx]=itemId; renderTileAndNeighbors(tx,ty);
+    if(itemId==='worldlock'){ worldData.locked=true; updateLockInfo(); }
+  });
+  socket.on('drop:spawned', (d)=> spawnDrop(d.tx, d.ty, d.itemId, d.id, d.count));
+  socket.on('drop:removed', ({id})=>{
+    const d=drops.find(x=>x.id===id);
+    if(d){ world.removeChild(d.graphic); drops=drops.filter(x=>x.id!==id); }
+  });
+  socket.on('plant:added', (p)=>{ plants.push({x:p.tx,y:p.ty,itemId:p.seedId,plantedAt:p.plantedAt}); renderPlants(); });
+  socket.on('plant:removed', ({tx,ty})=>{ plants=plants.filter(p=>!(p.x===tx&&p.y===ty)); renderPlants(); });
+  socket.on('world:lockChanged', ({locked, ownerUsername})=>{ worldData.locked=locked; if(ownerUsername) worldData.owner=ownerUsername; updateLockInfo(); });
+  socket.on('world:accessUpdated', ({access})=>{ worldData.allow=access; updateLockInfo(); if(!$('lockModal').classList.contains('hidden')) renderAccessList(); });
+  socket.on('chat:message', (m)=> handleIncomingChat(m));
+  socket.on('trade:incoming', ({fromSocketId, fromUsername})=>{
+    playSfx('trade');
+    addChatMsg('world','Sistem', `🔁 ${fromUsername} sana trade isteği gönderdi! Wrench ile ona tıklayıp Trade İsteği Gönder'e basarak katılabilirsin.`);
+    pendingTradeFrom = {fromSocketId, fromUsername};
+  });
+  socket.on('trade:started', ({sessionId, otherUsername, youAreA})=> openTradeWindow(sessionId, otherUsername, youAreA));
+  socket.on('trade:offerUpdated', (data)=> updateTradeOffers(data));
+  socket.on('trade:review', (data)=> showTradeReview(data));
+  socket.on('trade:completed', ({yourInventory})=>{
+    inventory=yourInventory; buildFullInv(); buildHotbarUI();
+    addChatMsg('world','Sistem','✅ Trade tamamlandı!'); playSfx('merge');
+    hide('tradeModal'); hide('tradeReviewModal'); currentTradeSession=null;
+  });
+  socket.on('trade:cancelled', ({reason})=>{
+    addChatMsg('world','Sistem', '❌ Trade iptal edildi: '+(reason||''));
+    hide('tradeModal'); hide('tradeReviewModal'); currentTradeSession=null;
+  });
+  socket.on('disconnect', ()=>{ if(gameRunning) addChatMsg('world','Sistem','Sunucu bağlantısı koptu, yeniden bağlanmayı deniyorum...'); });
+}
+
+let enteringWorld=false;
+async function enterWorld(name){
+  if(enteringWorld) return;
+  enteringWorld=true;
+  try{
+    await ensureCharacterReady();
+    await apiPost('/api/worlds', {name}, true);
+    if(!socket || !socket.connected) await connectSocket();
+    wireSocketEvents();
+    const resp = await emitAsync('auth:join', {token:authToken, worldName:name});
+    currentWorldName = resp.world.name;
+    worldData = { name:resp.world.name, owner:resp.world.ownerUsername, locked:resp.world.locked, allow:resp.world.access, tiles:resp.world.tiles };
+    plants = (resp.world.plants||[]).map(p=>({x:p.tx,y:p.ty,itemId:p.seedId,plantedAt:p.plantedAt}));
+    inventory = resp.you.inventory; gems = resp.you.gems; worn = resp.you.worn||{wings:null}; wingsEquipped=!!worn.wings;
+    maybeShowAdminPanel(resp.you.isAdmin);
+    charSprite._wingId=null; setCharWing(charSprite, worn.wings);
+
+    clearRemotePlayers();
+    resp.players.forEach(p=> addRemotePlayer(p));
+
+    hide('worldScreen'); world.visible=true; bgLayer.visible=true;
+    renderAllTiles(); renderPlants();
+    drops.forEach(d=>world.removeChild(d.graphic)); drops=[];
+    (resp.world.drops||[]).forEach(d=> spawnDrop(d.tx, d.ty, d.itemId, d.id, d.count));
+    initAmbient(); createSpawnDoor();
+    player.x=DOOR_TX*TILE+16; player.y=DOOR_TY*TILE; player.vx=0; player.vy=0;
+    show('hud'); show('topbar'); show('shopBtnWrap'); show('invBar'); buildHotbarUI(); updateLockInfo();
+    addChatMsg('world','Sistem', `"${name}" dünyasına hoş geldin!`);
+    SoundEngine.stopMusic();
+    gameRunning=true;
+  }catch(e){
+    alert('Dünyaya girilemedi: '+e.message);
+  }finally{
+    enteringWorld=false;
+  }
+}
+function updateLockInfo(){
+  $('lockInfo').classList.remove('hidden');
+  $('lockInfo').textContent = worldData.locked
+    ? `🔒 KİLİTLİ — sahibi: ${worldData.owner} | erişim: ${worldData.allow.join(', ')||'(yok)'}`
+    : '🔓 Açık dünya — herkes yapı yapabilir';
+}
+
+/* ---------- Menü / Lock / Store ---------- */
+window.addEventListener('keydown', e=>{
+  if(e.key!=='Escape') return;
+  if(chatOpen){ chatOpen=false; $('chatWrap').classList.remove('open'); $('chatInput').blur(); return; }
+  if(!worldData) return;
+  const pauseVisible = !$('pauseMenu').classList.contains('hidden');
+  if(pauseVisible){ hide('pauseMenu'); gameRunning=true; }
+  else if(gameRunning){ $('pauseWorldName').textContent='Dünya: '+currentWorldName; show('pauseMenu'); gameRunning=false; playSfx('button'); }
+});
+$('btnPauseOpen').onclick=()=>{ $('pauseWorldName').textContent='Dünya: '+currentWorldName; show('pauseMenu'); gameRunning=false; };
+$('btnResume').onclick=()=>{ hide('pauseMenu'); gameRunning=true; };
+function exitToWorldScreen(){
+  if(socket) socket.disconnect();
+  hide('pauseMenu'); hide('hud'); hide('topbar'); hide('shopBtnWrap'); hide('invBar'); hide('fullInv'); hide('lockInfo');
+  $('chatWrap').classList.remove('open'); $('growTooltip').classList.add('hidden');
+  gameRunning=false;
+  world.visible=false; bgLayer.visible=false;
+  clearRemotePlayers();
+  currentWorldName=null; worldData=null;
+  hide('mainMenu'); show('worldScreen'); $('gemPreview').textContent=gems; refreshWorldList();
+  SoundEngine.startMusic();
+}
+$('btnExitWorld').onclick=()=>exitToWorldScreen();
+$('btnRespawn').onclick=()=>{
+  player.x=DOOR_TX*TILE+16; player.y=DOOR_TY*TILE; player.vx=0; player.vy=0;
+  hide('pauseMenu'); gameRunning=true; playSfx('button');
+};
+
+$('btnOpenLock').onclick=()=>{ hide('pauseMenu'); openLockModal(); };
+$('btnCloseLock').onclick=()=>{ hide('lockModal'); show('pauseMenu'); };
+/* ---------- Oyuncu kartı (wrench ile tıklama) ---------- */
+let pendingTradeFrom=null, activePlayerCard=null;
+function openPlayerCard(rp){
+  activePlayerCard=rp;
+  $('pcName').textContent=rp.username;
+  $('pcStatus').textContent='Bu dünyada, seninle birlikte';
+  show('playerCardModal');
+}
+$('pcClose').onclick=()=>hide('playerCardModal');
+$('pcTrade').onclick=async()=>{
+  if(!activePlayerCard) return;
+  try{
+    await emitAsync('trade:request', {targetSocketId: activePlayerCard.socketId||activePlayerCard.id});
+    addChatMsg('world','Sistem', `Trade isteği ${activePlayerCard.username} kullanıcısına gönderildi.`);
+    hide('playerCardModal');
+  }catch(e){ alert(e.message); }
+};
+$('pcAddFriend').onclick=async()=>{
+  if(!activePlayerCard) return;
+  try{
+    await emitAsync('friend:add', {username: activePlayerCard.username});
+    addChatMsg('world','Sistem', `${activePlayerCard.username} arkadaş listene eklendi.`);
+  }catch(e){ alert(e.message); }
+};
+
+/* ---------- Trade sistemi ---------- */
+let currentTradeSession=null;
+function openTradeWindow(sessionId, otherUsername, youAreA){
+  currentTradeSession={sessionId, otherUsername, youAreA, myOffer:[], theirOffer:[]};
+  $('tradeOtherName').textContent=otherUsername; $('tradeOtherName2').textContent=otherUsername;
+  $('tradeStatusText').textContent='Eşya ekleyip Onayla\'ya bas.';
+  renderTradeInvPicker(); renderTradeSlots();
+  show('tradeModal'); hide('playerCardModal');
+  playSfx('button');
+}
+function renderTradeInvPicker(){
+  const box=$('tradeInvPicker'); box.innerHTML='';
+  inventory.filter(i=>worn.wings!==i.id).forEach(inv=>{
+    const cell=document.createElement('div'); cell.className='slot';
+    const c=document.createElement('canvas'); c.width=32;c.height=32; drawTexToCanvas(inv.id,c); cell.appendChild(c);
+    const q=document.createElement('div'); q.className='qty'; q.textContent=inv.count; cell.appendChild(q);
+    cell.title=ITEMS[inv.id].name;
+    cell.onclick=async()=>{
+      const amt=await askDropQuantity(inv.count, `${ITEMS[inv.id].name} — kaç tane teklif ediyorsun?`, '🔁 Teklife Ekle');
+      if(!amt) return;
+      try{ await emitAsync('trade:setItem', {sessionId:currentTradeSession.sessionId, itemId:inv.id, count:amt}); }
+      catch(e){ addChatMsg('world','Sistem', e.message); }
+    };
+    box.appendChild(cell);
+  });
+}
+function renderTradeSlots(){
+  if(!currentTradeSession) return;
+  const mine=$('tradeMySlots'), theirs=$('tradeTheirSlots');
+  mine.innerHTML=''; theirs.innerHTML='';
+  currentTradeSession.myOffer.forEach(o=>{
+    const cell=document.createElement('div'); cell.className='slot';
+    const c=document.createElement('canvas'); c.width=32;c.height=32; drawTexToCanvas(o.id,c); cell.appendChild(c);
+    const q=document.createElement('div'); q.className='qty'; q.textContent=o.count; cell.appendChild(q);
+    cell.title=ITEMS[o.id].name+' — çıkarmak için tıkla';
+    cell.onclick=async()=>{ try{ await emitAsync('trade:setItem', {sessionId:currentTradeSession.sessionId, itemId:o.id, count:0}); }catch(e){} };
+    mine.appendChild(cell);
+  });
+  currentTradeSession.theirOffer.forEach(o=>{
+    const cell=document.createElement('div'); cell.className='slot';
+    const c=document.createElement('canvas'); c.width=32;c.height=32; drawTexToCanvas(o.id,c); cell.appendChild(c);
+    const q=document.createElement('div'); q.className='qty'; q.textContent=o.count; cell.appendChild(q);
+    cell.title=ITEMS[o.id].name;
+    theirs.appendChild(cell);
+  });
+}
+function updateTradeOffers({sessionId, offerA, offerB, readyA, readyB}){
+  if(!currentTradeSession || currentTradeSession.sessionId!==sessionId) return;
+  if(currentTradeSession.youAreA){ currentTradeSession.myOffer=offerA; currentTradeSession.theirOffer=offerB; }
+  else { currentTradeSession.myOffer=offerB; currentTradeSession.theirOffer=offerA; }
+  renderTradeSlots(); renderTradeInvPicker();
+  const myReady = currentTradeSession.youAreA?readyA:readyB, theirReady = currentTradeSession.youAreA?readyB:readyA;
+  $('tradeStatusText').textContent = myReady ? 'Onayladın, karşı tarafı bekliyorsun...' : (theirReady ? `${currentTradeSession.otherUsername} onayladı, sıra sende.` : 'Eşya ekleyip Onayla\'ya bas.');
+}
+$('btnTradeReady').onclick=async()=>{
+  if(!currentTradeSession) return;
+  try{ await emitAsync('trade:ready', {sessionId:currentTradeSession.sessionId}); playSfx('button'); }catch(e){}
+};
+$('btnTradeCancel').onclick=async()=>{
+  if(!currentTradeSession) return;
+  try{ await emitAsync('trade:cancel', {sessionId:currentTradeSession.sessionId}); }catch(e){}
+  hide('tradeModal'); currentTradeSession=null;
+};
+function showTradeReview({sessionId, offerMine, offerTheirs}){
+  hide('tradeModal'); show('tradeReviewModal');
+  $('reviewMine').innerHTML = offerMine.length ? offerMine.map(o=>`${ITEMS[o.id].name} x${o.count}`).join('<br>') : '<i>(hiçbir şey)</i>';
+  $('reviewTheirs').innerHTML = offerTheirs.length ? offerTheirs.map(o=>`${ITEMS[o.id].name} x${o.count}`).join('<br>') : '<i>(hiçbir şey)</i>';
+}
+$('btnReviewConfirm').onclick=async()=>{
+  if(!currentTradeSession) return;
+  try{
+    const resp=await emitAsync('trade:confirm', {sessionId:currentTradeSession.sessionId});
+    if(resp.waiting){ $('reviewMine').insertAdjacentHTML('beforeend','<br><i style="color:#ffcf7a">Karşı taraf bekleniyor...</i>'); }
+  }catch(e){ alert(e.message); }
+};
+$('btnReviewCancel').onclick=async()=>{
+  if(!currentTradeSession) return;
+  try{ await emitAsync('trade:cancel', {sessionId:currentTradeSession.sessionId}); }catch(e){}
+  hide('tradeReviewModal'); currentTradeSession=null;
+};
+
+/* ---------- Admin paneli ---------- */
+function maybeShowAdminPanel(isAdmin){
+  if(!isAdmin) return;
+  if(document.getElementById('adminPanel')) return;
+  const panel=document.createElement('div');
+  panel.id='adminPanel';
+  panel.style.cssText='position:absolute;bottom:70px;right:8px;z-index:15;background:linear-gradient(180deg,#1c2144,#0a0e22);border:2px solid #ff5a5a;border-radius:10px;padding:8px;';
+  panel.innerHTML='<div style="font-size:11px;color:#ff8a8a;font-weight:bold;margin-bottom:4px">⚙️ ADMIN</div><button id="adminGems" class="fire" style="font-size:10px;padding:5px 8px">+5000 💎</button><button id="adminPack" class="secondary" style="font-size:10px;padding:5px 8px">+5 Seed Pack</button>';
+  document.getElementById('root').appendChild(panel);
+  document.getElementById('adminGems').onclick=async()=>{
+    const resp=await emitAsync('admin:setgems', {amount: gems+5000});
+    gems=resp.gems; $('gemCount').textContent=gems;
+  };
+  document.getElementById('adminPack').onclick=async()=>{
+    const resp=await emitAsync('admin:giveitem', {itemId:'seedpack', count:5});
+    inventory=resp.inventory; buildFullInv(); buildHotbarUI();
+  };
+}
+
+/* ---------- Torna Makinesi (Lathe) ---------- */
+const LATHE_RECIPES = [
+  {result:'item_buzzsaw', ingredients:['alloy_steel','ore_iron','ore_copper']},
+  {result:'item_gun', ingredients:['alloy_duralumin','alloy_steel']},
+  {result:'item_robot_armor', ingredients:['alloy_duralumin','alloy_steel','ore_gold']},
+  {result:'item_metal_glove', ingredients:['alloy_steel','alloy_alumbronze']},
+];
+function openLatheModal(){
+  show('latheModal'); renderLatheRecipes();
+}
+$('btnLatheClose').onclick=()=>hide('latheModal');
+function renderLatheRecipes(){
+  const box=$('latheRecipes'); box.innerHTML='';
+  LATHE_RECIPES.forEach(r=>{
+    const it=ITEMS[r.result];
+    const canMake = r.ingredients.every(id=>{ const row=inventory.find(i=>i.id===id); return row && row.count>=1; });
+    const card=document.createElement('div'); card.className='recipeCard'+(canMake?' canMake':'');
+    let html = `<b>${it.name}</b><div style="margin-top:4px">`;
+    r.ingredients.forEach(id=>{
+      const row=inventory.find(i=>i.id===id);
+      const have=row?row.count:0;
+      html += `<span class="recipeIngredient${have<1?' missing':''}">${ITEMS[id].name} (${have}/1)</span>`;
+    });
+    html += `</div>`;
+    card.innerHTML=html;
+    const btn=document.createElement('button'); btn.className=canMake?'fire':'secondary'; btn.textContent='Üret';
+    btn.style.marginTop='8px'; btn.disabled=!canMake;
+    btn.onclick=async()=>{
+      try{
+        const resp=await emitAsync('craft:combine', {itemIds:r.ingredients});
+        inventory=resp.inventory;
+        addChatMsg('world','Sistem', `⚙️ ${ITEMS[resp.result].name} üretildi!`);
+        playSfx('merge'); buildFullInv(); buildHotbarUI(); renderLatheRecipes();
+      }catch(e){ addChatMsg('world','Sistem', 'Üretim başarısız: '+e.message); playSfx('error'); }
+    };
+    card.appendChild(btn);
+    box.appendChild(card);
+  });
+}
+
+function openLockModal(){
+  show('lockModal');
+  $('lockStatusText').textContent = worldData.locked ? `Kilitli — sahibi ${worldData.owner}` : "Kilitli değil — envanterinden bir World Lock'ü dünyaya yerleştirmen gerek.";
+  renderAccessList();
+}
+function renderAccessList(){
+  const box=$('accessList'); box.innerHTML='';
+  const row=(n,isOwner)=>{
+    const d=document.createElement('div'); d.className='accessRow';
+    d.innerHTML=`<span class="${isOwner?'ownerName':''}">${n}${isOwner?' (sahip)':''}</span>`;
+    if(!isOwner){ const rm=document.createElement('button'); rm.textContent='Çıkar'; rm.style.fontSize='10px'; rm.style.padding='3px 6px';
+      rm.onclick=async()=>{ try{ await emitAsync('lock:removeAccess',{username:n}); }catch(e){ alert(e.message); } };
+      d.appendChild(rm); }
+    box.appendChild(d);
+  };
+  row(worldData.owner,true);
+  (worldData.allow||[]).forEach(n=>row(n,false));
+}
+$('btnAccessAdd').onclick=async()=>{
+  const n=$('accessAdd').value.trim(); if(!n) return;
+  try{ await emitAsync('lock:addAccess',{username:n}); $('accessAdd').value=''; }
+  catch(e){ alert(e.message); }
+};
+
+$('btnCloseStore').onclick=()=>{ hide('storeModal'); };
+$('btnShopQuick').onclick=()=>openStore();
+let storeTab='all';
+function openStore(){
+  show('storeModal'); $('storeGems').textContent=gems;
+  renderStoreCards();
+}
+function renderStoreCards(){
+  const list=$('storeList'); list.innerHTML='';
+  const items = STORE_ITEMS.filter(si=> storeTab==='all' || si.cat===storeTab);
+  items.forEach(si=>{
+    const it=ITEMS[si.id];
+    const card=document.createElement('div'); card.className='storeCard';
+    const iconWrap=document.createElement('div');
+    const c=document.createElement('canvas'); c.width=32; c.height=32; drawTexToCanvas(si.id,c);
+    iconWrap.appendChild(c); card.appendChild(iconWrap);
+    const name=document.createElement('div'); name.textContent=it.name; card.appendChild(name);
+    const price=document.createElement('div'); price.className='price'; price.textContent=si.price+' 💎'; card.appendChild(price);
+    const buy=document.createElement('button'); buy.className='fire'; buy.textContent='Satın Al';
+    buy.onclick=async()=>{
+      try{
+        const resp=await emitAsync('store:buy',{itemId:si.id});
+        gems=resp.gems; inventory=resp.inventory;
+        $('storeGems').textContent=gems; $('gemCount').textContent=gems;
+        buildHotbarUI(); addChatMsg('world','Sistem', `${it.name} satın alındı, envanterine eklendi.`); playSfx('pickup');
+      }catch(e){ alert(e.message); }
+    };
+    card.appendChild(buy);
+    list.appendChild(card);
+  });
+}
+document.querySelectorAll('#storeTabs div').forEach(tabEl=>{
+  tabEl.onclick=()=>{
+    document.querySelectorAll('#storeTabs div').forEach(t=>t.classList.remove('active'));
+    tabEl.classList.add('active'); storeTab=tabEl.dataset.st; renderStoreCards();
+  };
+});
+
+/* ---------- Chat (yukarıdan aşağı açılır/kapanır) ---------- */
+let chatTab='world', chatOpen=false;
+$('btnChatToggle').onclick=()=>{ chatOpen=!chatOpen; $('chatWrap').classList.toggle('open',chatOpen); if(chatOpen) $('chatInput').focus(); };
+$('chatClose').onclick=()=>{ chatOpen=false; $('chatWrap').classList.remove('open'); };
+document.querySelectorAll('#chatTabs div').forEach(d=>{
+  d.onclick=()=>{ document.querySelectorAll('#chatTabs div').forEach(x=>x.classList.remove('active')); d.classList.add('active'); chatTab=d.dataset.c; renderChat(); };
+});
+let chatMessages={world:[],global:[]};
+function addChatMsg(channel,who,text){ chatMessages[channel].push({who,text}); if(chatMessages[channel].length>60) chatMessages[channel].shift(); renderChat(); }
+function renderChat(){
+  const log=$('chatLog'); log.innerHTML='';
+  (chatMessages[chatTab]||[]).forEach(m=>{ const d=document.createElement('div'); d.innerHTML=`<b>${m.who}:</b> ${m.text}`; log.appendChild(d); });
+  log.scrollTop=log.scrollHeight;
+}
+$('chatInput').addEventListener('keydown',e=>{
+  e.stopPropagation();
+  if(e.key==='Enter'){
+    let v=$('chatInput').value.trim().slice(0,140);
+    if(v && socket && socket.connected){
+      socket.emit('chat:send', {channel:chatTab, text:v});
+    }
+    $('chatInput').value='';
+  }
+  if(e.key==='Escape'){ chatOpen=false; $('chatWrap').classList.remove('open'); $('chatInput').blur(); }
+});
+// oyun içindeyken Enter'a basınca chat direkt açılıp odaklansın
+window.addEventListener('keydown', e=>{
+  if(e.code==='Enter' && gameRunning && document.activeElement!==$('chatInput') && document.activeElement!==$('accessAdd')){
+    chatOpen=true; $('chatWrap').classList.add('open'); $('chatInput').focus();
+  }
+});
+function handleIncomingChat(m){
+  addChatMsg(m.channel, m.who, m.text);
+  if(m.channel==='world'){
+    if(currentUser && m.who===currentUser.username) showSpeechBubble(m.text);
+    else{
+      const rp=Object.values(remotePlayers).find(r=>r.username===m.who);
+      if(rp) showRemoteBubble(rp, m.text);
+    }
+  }
+}
+let bubbleText=null, bubbleTimer=0;
+function showSpeechBubble(text){
+  if(bubbleText){ world.removeChild(bubbleText); bubbleText=null; }
+  const t=new PIXI.Text(text.length>40? text.slice(0,40)+'…':text, {fontFamily:'Trebuchet MS', fontSize:12, fill:0x1a1a1a, wordWrap:true, wordWrapWidth:180, align:'center'});
+  const pad=8;
+  const bg=new PIXI.Graphics();
+  bg.beginFill(0xffffff,0.95); bg.lineStyle(2,0x1a1a1a,0.8);
+  bg.drawRoundedRect(0,0,t.width+pad*2,t.height+pad*2,8);
+  bg.moveTo(t.width/2+pad-6,t.height+pad*2); bg.lineTo(t.width/2+pad,t.height+pad*2+8); bg.lineTo(t.width/2+pad+6,t.height+pad*2);
+  bg.endFill();
+  const cont=new PIXI.Container(); cont.addChild(bg); t.x=pad; t.y=pad; cont.addChild(t);
+  cont.pivot.set(cont.width/2, cont.height+10); cont.zIndex=60;
+  world.addChild(cont);
+  bubbleText=cont; bubbleTimer=4;
+}
+function showRemoteBubble(rp, text){
+  if(rp.bubble){ world.removeChild(rp.bubble); rp.bubble=null; }
+  const t=new PIXI.Text(text.length>40? text.slice(0,40)+'…':text, {fontFamily:'Trebuchet MS', fontSize:12, fill:0x1a1a1a, wordWrap:true, wordWrapWidth:180, align:'center'});
+  const pad=8;
+  const bg=new PIXI.Graphics();
+  bg.beginFill(0xffffff,0.95); bg.lineStyle(2,0x1a1a1a,0.8);
+  bg.drawRoundedRect(0,0,t.width+pad*2,t.height+pad*2,8);
+  bg.moveTo(t.width/2+pad-6,t.height+pad*2); bg.lineTo(t.width/2+pad,t.height+pad*2+8); bg.lineTo(t.width/2+pad+6,t.height+pad*2);
+  bg.endFill();
+  const cont=new PIXI.Container(); cont.addChild(bg); t.x=pad; t.y=pad; cont.addChild(t);
+  cont.pivot.set(cont.width/2, cont.height+10); cont.zIndex=60;
+  world.addChild(cont);
+  rp.bubble=cont; rp.bubbleTimer=4;
+}
+
+/* ---------- Envanter UI ---------- */
+let wrenchMode=false;
+function buildHotbarUI(){
+  const bar=$('invBar'); bar.innerHTML='';
+  hotbar.forEach((id,idx)=>{
+    const slot=document.createElement('div'); slot.className='slot'+(idx===selectedHotbar?' selected':'')+(idx===0&&wrenchMode?' worn':'');
+    if(id){
+      const showId = (idx===0 && wrenchMode) ? 'wrench' : id;
+      const c=document.createElement('canvas'); c.width=32;c.height=32; drawTexToCanvas(showId,c); slot.appendChild(c);
+      const inv=inventory.find(i=>i.id===id);
+      if(inv && ITEMS[id].type!=='wings' && ITEMS[id].type!=='tool'){ const q=document.createElement('div'); q.className='qty'; q.textContent=inv.count; slot.appendChild(q); }
+    }
+    slot.onclick=()=>{ selectedHotbar=idx; buildHotbarUI(); };
+    if(idx===0){
+      slot.title='Çift tıkla: Yumruk / Wrench değiştir';
+      slot.ondblclick=()=>{ wrenchMode=!wrenchMode; buildHotbarUI(); addChatMsg('world','Sistem', wrenchMode?'🔧 Wrench elinde. World Lock veya oyunculara tıklayabilirsin.':'👊 Yumruk elinde.'); playSfx('equip'); };
+    }
+    bar.appendChild(slot);
+  });
+}
+function drawTexToCanvas(id,canvasEl){
+  const t=tex(id); const rt=app.renderer.extract.canvas(new PIXI.Sprite(t));
+  const ctx=canvasEl.getContext('2d'); ctx.imageSmoothingEnabled=false; ctx.drawImage(rt,0,0,32,32);
+}
+let invOpen=false, invTab='all', selectedInvItem=null;
+function toggleInv(){ invOpen=!invOpen; $('fullInv').classList.toggle('hidden',!invOpen); if(invOpen) buildFullInv(); }
+$('btnCloseInv').onclick=()=>toggleInv();
+document.querySelectorAll('#invTabs div').forEach(d=>{
+  d.onclick=()=>{ document.querySelectorAll('#invTabs div').forEach(x=>x.classList.remove('active')); d.classList.add('active'); invTab=d.dataset.t; buildFullInv(); };
+});
+
+/* ---------- Birleştirme (Craft) ---------- */
+let craftSelection=[];
+$('btnCraft').onclick=()=>{
+  if(selectedInvItem==='seedpack'){
+    emitAsync('item:openpack', {itemId:'seedpack'}).then(resp=>{
+      inventory=resp.inventory; clearHotbarIfDepleted('seedpack'); buildFullInv(); buildHotbarUI();
+      addChatMsg('world','Sistem', `Seed Pack açıldı! 100 tohum envanterine eklendi.`); playSfx('pickup');
+    }).catch(e=> alert(e.message));
+    return;
+  }
+  craftSelection = selectedInvItem ? [selectedInvItem] : [];
+  openCraftModal();
+};
+function openCraftModal(){
+  show('craftModal'); renderCraftGrid();
+}
+function renderCraftGrid(){
+  const grid=$('craftGrid'); grid.innerHTML='';
+  inventory.filter(i=>i.id!=='seedpack').forEach(inv=>{
+    const it=ITEMS[inv.id];
+    const cell=document.createElement('div'); cell.className='slot';
+    if(craftSelection.includes(inv.id)) cell.classList.add('selected');
+    const c=document.createElement('canvas'); c.width=32; c.height=32; drawTexToCanvas(inv.id,c); cell.appendChild(c);
+    const qty=document.createElement('div'); qty.className='qty'; qty.textContent=inv.count; cell.appendChild(qty);
+    cell.title=it.name;
+    cell.onclick=()=>{
+      const idx=craftSelection.indexOf(inv.id);
+      if(idx>=0) craftSelection.splice(idx,1);
+      else { if(craftSelection.length>=3){ addChatMsg('world','Sistem','En fazla 3 eşya seçebilirsin.'); return; } craftSelection.push(inv.id); }
+      renderCraftGrid();
+    };
+    grid.appendChild(cell);
+  });
+  $('craftSelected').textContent = craftSelection.length
+    ? 'Seçilen: ' + craftSelection.map(id=>ITEMS[id].name).join(' + ')
+    : 'Henüz eşya seçmedin (2 veya 3 seç).';
+}
+$('btnCraftClose').onclick=()=>{ hide('craftModal'); craftSelection=[]; };
+$('btnCraftConfirm').onclick=async()=>{
+  if(craftSelection.length<2){ alert('En az 2 eşya seçmelisin.'); return; }
+  try{
+    const resp = await emitAsync('craft:combine', {itemIds:craftSelection});
+    inventory = resp.inventory;
+    addChatMsg('world','Sistem', `🔀 Birleşti! ${ITEMS[resp.result].name} elde ettin.`);
+    playSfx('merge');
+    craftSelection=[]; hide('craftModal'); buildFullInv(); buildHotbarUI();
+  }catch(e){ addChatMsg('world','Sistem', 'Birleştirme başarısız: '+e.message); playSfx('error'); }
+};
+function buildFullInv(){
+  const grid=$('invGrid'); grid.innerHTML='';
+  let items = invTab==='worn' ? (worn.wings?[{id:worn.wings,count:1,isWorn:true}]:[]) : inventory.filter(i=>i.count>0);
+  if(items.length===0){ grid.innerHTML='<div style="grid-column:1/-1;text-align:center;opacity:.6;font-size:11px;padding:10px">Boş</div>'; }
+  items.forEach(inv=>{
+    const it=ITEMS[inv.id];
+    const cell=document.createElement('div'); cell.className='slot'+(selectedInvItem===inv.id?' selected':'')+(inv.isWorn?' worn':'');
+    const c=document.createElement('canvas'); c.width=32;c.height=32; drawTexToCanvas(inv.id,c); cell.appendChild(c);
+    if(!inv.isWorn){ const q=document.createElement('div'); q.className='qty'; q.textContent=inv.count; cell.appendChild(q); }
+    cell.title=it.name;
+    cell.onclick=()=>{
+      selectedInvItem=inv.id; buildFullInv(); showItemDesc(inv.id);
+    };
+    cell.ondblclick=()=>{
+      if(!inv.isWorn && it.type!=='wings'){ assignToHotbar(inv.id); buildHotbarUI(); }
+    };
+    grid.appendChild(cell);
+  });
+  if(selectedInvItem) showItemDesc(selectedInvItem);
+}
+function clearHotbarIfDepleted(id){
+  if(!inventory.find(i=>i.id===id && i.count>0)){
+    hotbar = hotbar.map(h=> h===id? null : h);
+  }
+}
+function assignToHotbar(id){
+  // zaten hotbar'da varsa sadece onu seç, üstüne yazma
+  const existingIdx = hotbar.indexOf(id);
+  if(existingIdx>=0){ selectedHotbar=existingIdx; return; }
+  // boş bir slot bul, yoksa şu an seçili slotun üstüne yaz
+  const emptyIdx = hotbar.indexOf(null);
+  if(emptyIdx>=0){ hotbar[emptyIdx]=id; selectedHotbar=emptyIdx; }
+  else { hotbar[selectedHotbar]=id; }
+}
+function showItemDesc(id){ const it=ITEMS[id]; $('itemDesc').innerHTML=`<b>${it.name}</b><br>${it.desc||''}<br><span style="opacity:.6;font-size:10px">Çift tıkla: hotbar'a ekle</span>`; }
+$('btnEquip').onclick=async()=>{
+  if(!selectedInvItem){ alert('Önce bir eşya seç.'); return; }
+  const it=ITEMS[selectedInvItem];
+  if(it.type!=='wings'){ alert('Bu eşya giyilemez.'); return; }
+  try{
+    const equipping = worn.wings!==selectedInvItem;
+    const resp = await emitAsync('inventory:equip', {itemId:selectedInvItem, equip:equipping});
+    worn=resp.worn; inventory=resp.inventory; wingsEquipped=!!worn.wings; setCharWing(charSprite, worn.wings);
+    playSfx('equip');
+  }catch(e){ alert(e.message); }
+  buildFullInv(); buildHotbarUI();
+};
+function askDropQuantity(max, title, confirmLabel){
+  return new Promise(resolve=>{
+    $('dropQtyTitle').textContent = title || 'Kaç tane bırakmak istiyorsun?';
+    $('dropQtyConfirm').textContent = confirmLabel || 'Bırak';
+    const input=$('dropQtyInput'), slider=$('dropQtySlider');
+    input.min=1; input.max=max; input.value=1;
+    slider.min=1; slider.max=max; slider.value=1;
+    input.oninput=()=>{ let v=Math.max(1,Math.min(max,parseInt(input.value)||1)); slider.value=v; };
+    slider.oninput=()=>{ input.value=slider.value; };
+    $('dropQtyMin').onclick=()=>{ input.value=1; slider.value=1; };
+    $('dropQtyMax').onclick=()=>{ input.value=max; slider.value=max; };
+    show('dropQtyModal');
+    $('dropQtyConfirm').onclick=()=>{ hide('dropQtyModal'); resolve(Math.max(1,Math.min(max,parseInt(input.value)||1))); };
+    $('dropQtyCancel').onclick=()=>{ hide('dropQtyModal'); resolve(null); };
+  });
+}
+$('btnDrop').onclick=async()=>{
+  if(!selectedInvItem){ alert('Önce bir eşya seç.'); return; }
+  if(worn.wings===selectedInvItem){ alert('Giyili eşyayı bırakamazsın! Önce çıkar.'); return; }
+  const inv=inventory.find(i=>i.id===selectedInvItem); if(!inv) return;
+  const amt = await askDropQuantity(inv.count, `${ITEMS[selectedInvItem].name} — kaç tane bırakmak istiyorsun?`);
+  if(!amt) return;
+  try{
+    const resp = await emitAsync('inventory:drop', {itemId:selectedInvItem, count:amt});
+    inventory = resp.inventory; clearHotbarIfDepleted(selectedInvItem); playSfx('button');
+    addChatMsg('world','Sistem', `${ITEMS[selectedInvItem].name} x${amt} önüne bırakıldı.`);
+  }catch(e){ alert(e.message); }
+  buildFullInv(); buildHotbarUI();
+};
+$('btnTrash').onclick=async()=>{
+  if(!selectedInvItem){ alert('Önce bir eşya seç.'); return; }
+  if(worn.wings===selectedInvItem){ alert('Giyili eşyayı yok edemezsin! Önce çıkar.'); return; }
+  const inv=inventory.find(i=>i.id===selectedInvItem); if(!inv) return;
+  const amt = await askDropQuantity(inv.count, `${ITEMS[selectedInvItem].name} — kaç tane yok etmek istiyorsun?`, '🗑️ Yok Et');
+  if(!amt) return;
+  try{
+    const resp = await emitAsync('inventory:trash', {itemId:selectedInvItem, count:amt});
+    inventory = resp.inventory;
+    clearHotbarIfDepleted(selectedInvItem);
+  }catch(e){ alert(e.message); }
+  selectedInvItem=null;
+  buildFullInv(); buildHotbarUI();
+};
+
+/* ---------- Input (WASD) ---------- */
+const keys={};
+window.addEventListener('keydown',e=>{
+  if(document.activeElement===$('chatInput') || document.activeElement===$('accessAdd')) return;
+  keys[e.code]=true;
+  if(!gameRunning) return;
+  if(e.code==='KeyE'){ toggleInv(); }
+  if(e.code>='Digit1' && e.code<='Digit8'){ selectedHotbar=parseInt(e.code.slice(-1))-1; buildHotbarUI(); }
+});
+window.addEventListener('keyup',e=>{ keys[e.code]=false; });
+
+/* ---------- Fare: SOL basılı tutarak kırma / SAĞ tık yerleştirme-ekme, hasat sol tık ---------- */
+let mouseDown=false, mouseIsRight=false, mouseTx=-1, mouseTy=-1, punchTimer=0;
+app.view.addEventListener('contextmenu', e=>e.preventDefault());
+app.view.addEventListener('mousedown',e=>{
+  if(!gameRunning || invOpen) return;
+  const rect=app.view.getBoundingClientRect();
+  const px=e.clientX-rect.left, py=e.clientY-rect.top;
+  if(e.button===2){
+    const wx=(px+camX)/zoom, wy=(py+camY)/zoom;
+    if(Math.abs(wx-player.x)<18 && Math.abs(wy-player.y)<28){
+      const pack=inventory.find(i=>i.id==='seedpack');
+      if(pack){
+        emitAsync('item:openpack', {itemId:'seedpack'}).then(resp=>{
+          inventory=resp.inventory; buildFullInv(); buildHotbarUI();
+          addChatMsg('world','Sistem', `Seed Pack açıldı! 100 tohum envanterine eklendi.`); playSfx('pickup');
+        }).catch(err=> addChatMsg('world','Sistem', err.message));
+      } else {
+        addChatMsg('world','Sistem', 'Envanterinde açılacak bir Seed Pack yok.');
+      }
+      return;
+    }
+  }
+  const t=screenToTile(px,py); mouseTx=t.tx; mouseTy=t.ty; mouseDown=true; mouseIsRight=(e.button===2); punchTimer=0;
+
+  if(wrenchMode && selectedHotbar===0 && !mouseIsRight){
+    const wx=(px+camX)/zoom, wy=(py+camY)/zoom;
+    // önce başka oyunculara tıklandı mı diye bak
+    for(const rp of Object.values(remotePlayers)){
+      if(Math.abs(wx-rp.x)<16 && Math.abs(wy-rp.y)<28){ openPlayerCard(rp); mouseDown=false; return; }
+    }
+    // sonra bir World Lock'a tıklandı mı diye bak
+    if(worldData.tiles[t.ty] && worldData.tiles[t.ty][t.tx]==='worldlock'){
+      openLockModal(); mouseDown=false; return;
+    }
+    addChatMsg('world','Sistem','Wrench ile bir World Lock\'a veya başka bir oyuncuya tıkla.');
+    mouseDown=false; return;
+  }
+  handleInteract(t.tx,t.ty,px,py, true, mouseIsRight);
+});
+window.addEventListener('mouseup',()=>{ mouseDown=false; });
+app.view.addEventListener('mousemove',e=>{
+  if(!mouseDown) return;
+  const rect=app.view.getBoundingClientRect();
+  const t=screenToTile(e.clientX-rect.left,e.clientY-rect.top);
+  if(t.tx!==mouseTx || t.ty!==mouseTy){ mouseTx=t.tx; mouseTy=t.ty; punchTimer=0; }
+});
+let lastMouseScreen={x:-999,y:-999};
+app.view.addEventListener('mousemove', e=>{
+  const rect=app.view.getBoundingClientRect();
+  lastMouseScreen.x=e.clientX-rect.left; lastMouseScreen.y=e.clientY-rect.top;
+});
+function updateGrowTooltip(){
+  if(!gameRunning || invOpen){ $('growTooltip').classList.add('hidden'); return; }
+  const t=screenToTile(lastMouseScreen.x,lastMouseScreen.y);
+  const p=plants.find(pl=>pl.x===t.tx&&pl.y===t.ty);
+  if(!p){ $('growTooltip').classList.add('hidden'); return; }
+  const stage=plantStage(p);
+  const tip=$('growTooltip');
+  if(stage==='ready'){
+    tip.textContent='✅ Hasat için hazır! (tıkla)';
+  } else {
+    const total=ITEMS[p.itemId].growSeconds;
+    const remain=Math.max(0, total-(Date.now()-p.plantedAt)/1000);
+    const m=Math.floor(remain/60), s=Math.floor(remain%60);
+    tip.textContent=`🌱 ${ITEMS[p.itemId].name} — büyümesine ${m>0?m+'dk ':''}${s}sn kaldı`;
+  }
+  tip.style.left=lastMouseScreen.x+'px'; tip.style.top=lastMouseScreen.y+'px';
+  tip.classList.remove('hidden');
+}
+function screenToTile(px,py){ const wx=(px+camX)/zoom, wy=(py+camY)/zoom; return {tx:Math.floor(wx/TILE), ty:Math.floor(wy/TILE)}; }
+
+const REACH=2; // Growtopia: duran karo + 2 blok öteye kadar (sunucu ayrıca kendi REACH_TILES=3 ile doğrular)
+function inReach(tx,ty){
+  const ptx=Math.floor(player.x/TILE), pty=Math.floor(player.y/TILE);
+  return Math.abs(tx-ptx)<=REACH && Math.abs(ty-pty)<=REACH;
+}
+let breakInFlight=false, placeInFlight=false;
+function handleInteract(tx,ty,px,py, isClickStart, isRightClick){
+  if(tx<0||ty<0||tx>=WORLD_W||ty>=WORLD_H) return;
+  if(!inReach(tx,ty)){ if(isClickStart) addChatMsg('world','Sistem','Çok uzak! Karakterinin etrafındaki bloklara ulaşabilirsin.'); return; }
+  const canBuild = !worldData.locked || worldData.owner===currentUser.username || (worldData.allow||[]).includes(currentUser.username);
+  const itemId=hotbar[selectedHotbar];
+  const existing=worldData.tiles[ty][tx];
+
+  if(isRightClick && existing==='lathe'){
+    if(isClickStart) openLatheModal();
+    return;
+  }
+
+  // bitkiye vurma (sol tık, her aşamada mümkün — olgunlaşmamışsa daha az şans/ödülle)
+  const pIdx=plants.findIndex(p=>p.x===tx&&p.y===ty);
+  if(!isRightClick && pIdx>=0){
+    if(!ITEMS[itemId] || ITEMS[itemId].type!=='tool'){ if(isClickStart) addChatMsg('world','Sistem',"Kırmak için envanterden Yumruk'u seç!"); return; }
+    if(breakInFlight) return;
+    breakInFlight=true;
+    const wasReady = plantStage(plants[pIdx])==='ready';
+    triggerPunch(tx,ty);
+    emitAsync('plant:break', {tx,ty}).then(resp=>{
+      if(resp.broken) playSfx(wasReady?'harvest':'break');
+    }).catch(e=> addChatMsg('world','Sistem', e.message))
+      .finally(()=> breakInFlight=false);
+    return;
+  }
+  // ekme (sağ tık): tıklanan kare BOŞ olmalı ve altındaki blok toprak/çimen olmalı
+  const belowId = ty+1<WORLD_H ? worldData.tiles[ty+1][tx] : null;
+  if(isRightClick && itemId && ITEMS[itemId].type==='seed' && !existing && (belowId==='grassdirt'||belowId==='dirt') && pIdx<0){
+    if(!isClickStart) return;
+    if(!canBuild){ addChatMsg('world','Sistem','Bu dünya kilitli, erişimin yok!'); return; }
+    emitAsync('plant:seed', {tx,ty,itemId}).then(resp=>{
+      inventory=resp.inventory; clearHotbarIfDepleted(itemId); buildHotbarUI(); playSfx('plant');
+    }).catch(e=> addChatMsg('world','Sistem', e.message));
+    return;
+  }
+  // kırma (sadece SOL tık + yumruk seçiliyken, basılı tutarak, HP azaltarak)
+  if(!isRightClick && !existing && itemId && ITEMS[itemId].type==='tool'){
+    triggerPunch(tx,ty); // boşluğa yumruk sallama (etkisi yok, sadece animasyon)
+    return;
+  }
+  if(!isRightClick && existing){
+    if(ITEMS[existing].unbreak) return;
+    if(!ITEMS[itemId] || ITEMS[itemId].type!=='tool'){ if(isClickStart) addChatMsg('world','Sistem',"Kırmak için envanterden Yumruk'u seç!"); return; }
+    if(!canBuild){ if(isClickStart) addChatMsg('world','Sistem','Bu dünya kilitli, erişimin yok!'); return; }
+    if(existing==='worldlock' && worldData.owner!==currentUser.username){ if(isClickStart) addChatMsg('world','Sistem',"World Lock'u sadece sahibi kırabilir."); return; }
+    if(breakInFlight) return;
+    breakInFlight=true;
+    triggerPunch(tx,ty);
+    // görsel geri bildirim (sarsıntı/parçacık) sunucudan gelen block:hit / block:broken broadcast'lerinde otomatik tetiklenir
+    emitAsync('block:break', {tx,ty}).then(resp=>{
+      if(resp.broken && existing==='worldlock') addChatMsg('world','Sistem','World Lock kırıldı, dünya artık açık.');
+    }).catch(e=> addChatMsg('world','Sistem', e.message))
+      .finally(()=> breakInFlight=false);
+    return;
+  }
+  // yerleştirme (SAĞ tık, blok veya world lock, envanterden)
+  if(isRightClick && itemId && (ITEMS[itemId].type==='block'||ITEMS[itemId].type==='lock') && !existing){
+    if(!isClickStart || placeInFlight) return;
+    if(!canBuild){ addChatMsg('world','Sistem','Bu dünya kilitli, erişimin yok!'); return; }
+    placeInFlight=true;
+    emitAsync('block:place', {tx,ty,itemId}).then(resp=>{
+      inventory=resp.inventory; clearHotbarIfDepleted(itemId); buildHotbarUI();
+      if(itemId==='worldlock'){ addChatMsg('world','Sistem','World Lock yerleştirildi! Dünya artık korunuyor.'); playSfx('lock'); }
+      else playSfx('place');
+    }).catch(e=> addChatMsg('world','Sistem', e.message))
+      .finally(()=> placeInFlight=false);
+  }
+}
+function shakeTile(tx,ty){
+  const s=tileSprites[tx+'_'+ty]; if(!s) return;
+  const ox=s.x; s.x=ox+ (Math.random()*4-2);
+  setTimeout(()=>{ if(tileSprites[tx+'_'+ty]===s) s.x=ox; },80);
+}
+let punchT=0, punchTarget=null;
+function triggerPunch(tx,ty){ punchT=1; punchTarget={x:tx*TILE+16,y:ty*TILE+16}; }
+
+/* ---------- Fizik & döngü ---------- */
+let gameRunning=false;
+function solidAt(tx,ty){ if(ty<0||ty>=WORLD_H||tx<0||tx>=WORLD_W) return true; const id=worldData.tiles[ty][tx]; return id && ITEMS[id].type!=='currency' && (ITEMS[id].type==='block'||ITEMS[id].type==='lock'); }
+function update(delta){
+  if(!worldData) return;
+  const speed=3.2;
+  if(gameRunning){
+    if(keys['KeyA']){ player.vx=-speed; player.facing=-1; }
+    else if(keys['KeyD']){ player.vx=speed; player.facing=1; }
+    else player.vx*=0.7;
+
+    const jumpKeyHeld = keys['Space']||keys['KeyW'];
+    const jumpPressedEdge = jumpKeyHeld && !prevJumpKeyHeld;
+    if(jumpPressedEdge){
+      if(player.onGround){ player.vy=-11; player.onGround=false; jumpHoldTime=0; doubleJumped=false; jumpStage=1; playSfx('jump'); }
+      else if(wingsEquipped && !doubleJumped){ player.vy=-9; jumpHoldTime=0; doubleJumped=true; jumpStage=2; playSfx('jump'); }
+    }
+    if(jumpKeyHeld && player.vy<0){
+      if(jumpStage===1 && jumpHoldTime<14){ player.vy-=0.4; jumpHoldTime++; }
+      else if(jumpStage===2 && jumpHoldTime<10){ player.vy-=0.35; jumpHoldTime++; }
+    }
+    prevJumpKeyHeld = jumpKeyHeld;
+  } else {
+    player.vx*=0.7; // menü açıkken de sürtünme uygulanır ama yeni tuş girdisi alınmaz
+  }
+
+  // fizik (yerçekimi, çarpışma) HER ZAMAN çalışır — menü açık olsa bile dünya donmasın,
+  // düşme devam etsin, diğer oyunculara pozisyonun akıcı görünsün
+  player.vy+=GRAVITY*delta; if(player.vy>14) player.vy=14;
+
+  let nx=player.x+player.vx*delta, ny=player.y+player.vy*delta;
+  const halfW=10, halfH=16;
+  const txL=Math.floor((nx-halfW)/TILE), txR=Math.floor((nx+halfW)/TILE);
+  const tyT=Math.floor((player.y-halfH)/TILE), tyB=Math.floor((player.y+halfH-1)/TILE);
+  if(solidAt(txL,tyT)||solidAt(txL,tyB)||solidAt(txR,tyT)||solidAt(txR,tyB)){ nx=player.x; player.vx=0; }
+  player.x=Math.max(halfW, Math.min(WORLD_W*TILE-halfW, nx));
+
+  const tyT2=Math.floor((ny-halfH)/TILE), tyB2=Math.floor((ny+halfH)/TILE);
+  const txL2=Math.floor((player.x-halfW)/TILE), txR2=Math.floor((player.x+halfW)/TILE);
+  let landed=false;
+  if(player.vy>0 && (solidAt(txL2,tyB2)||solidAt(txR2,tyB2))){ ny=tyB2*TILE-halfH; player.vy=0; landed=true; }
+  else if(player.vy<0 && (solidAt(txL2,tyT2)||solidAt(txR2,tyT2))){ ny=(tyT2+1)*TILE+halfH; player.vy=0; }
+  player.y=ny; player.onGround=landed;
+
+  if(gameRunning){
+    // basılı tutarak tekrarlı vuruş (sadece sol tık ile kırma)
+    if(mouseDown && !mouseIsRight && mouseTx>=0){
+      punchTimer-=delta;
+      if(punchTimer<=0){ handleInteract(mouseTx,mouseTy,0,0,false,false); punchTimer=18; }
+    }
+  }
+
+  world.scale.set(zoom);
+  camX=player.x*zoom-app.renderer.width/2; camY=player.y*zoom-app.renderer.height/2;
+  camX=Math.max(0, Math.min(WORLD_W*TILE*zoom-app.renderer.width, camX));
+  camY=Math.max(0, Math.min(WORLD_H*TILE*zoom-app.renderer.height, camY));
+  world.x=-camX; world.y=-camY;
+  bgTiles.forEach(bt=>{ bt.sprite.tilePosition.x = -camX*bt.factor; });
+  bgLayer.y = -camY*0.05;
+  if(bgLayer._clouds) bgLayer._clouds.x = Math.sin(Date.now()/8000)*10 - camX*0.06;
+
+  charSprite.x=player.x; charSprite.y=player.y; charSprite.scale.x=-player.facing;
+  nameLabel.x=player.x; nameLabel.y=player.y-30;
+  nameLabel.text=currentUser?currentUser.username:'';
+  nameLabel.style.fill=(worldData && currentUser && worldData.owner===currentUser.username)?0x5cff5c:0xffffff;
+  if(bubbleText){
+    bubbleTimer-=delta/60;
+    bubbleText.x=player.x; bubbleText.y=player.y-34;
+    bubbleText.alpha = bubbleTimer<1? Math.max(0,bubbleTimer):1;
+    if(bubbleTimer<=0){ world.removeChild(bubbleText); bubbleText=null; }
+  }
+
+  // durum bazlı animasyon seçimi: saldırı > zıplama > yürüme > bekleme
+  const moving = Math.abs(player.vx)>0.4 && player.onGround;
+  if(punchT>0){ setCharAnim(charSprite,'attack',{loop:false, speed:0.14}); }
+  else if(!player.onGround){ setCharAnim(charSprite,'jump',{speed:0.10}); }
+  else if(moving){ setCharAnim(charSprite,'walk',{speed:0.14}); }
+  else { setCharAnim(charSprite,'idle',{speed:0.06}); }
+
+  if(punchT>0){ punchT-=delta*0.045; if(punchT<=0) punchT=0; }
+  updateDrops(delta);
+  updateParticles(delta);
+  updateAmbient(delta);
+  updateRemotePlayers(delta);
+  sendMoveIfChanged();
+  updateGrowTooltip();
+  if(Math.random()<0.02) renderPlants();
+  $('gemCount').textContent=gems;
+}
+let camX=0, camY=0, zoom=1;
+app.view.addEventListener('wheel', e=>{
+  if(!gameRunning) return;
+  e.preventDefault();
+  zoom += (e.deltaY<0? 0.1 : -0.1);
+  zoom = Math.max(0.7, Math.min(2, zoom));
+}, {passive:false});
+document.addEventListener('click', (e)=>{
+  const btn = e.target.closest('button');
+  if(!btn) return;
+  const skipIds = new Set(['btnEquip','btnDrop','btnTrash','dropQtyConfirm']);
+  if(skipIds.has(btn.id)) return;
+  if(btn.closest('#storeList')) return; // mağaza satın alma kendi sesini çalar
+  playSfx('button');
+});
+app.ticker.add(()=>update(app.ticker.deltaTime));
+setInterval(()=>{ if(gameRunning) renderPlants(); },1000);
+</script>
+</body>
+</html>

@@ -1,0 +1,2 @@
+2026-07-22 11:01
+Bu paket şunları içerir: gerçek animasyonlu karakter, ses motoru, trade sistemi, wrench, admin modu, torna bloğu, bitişik blok görünümü
